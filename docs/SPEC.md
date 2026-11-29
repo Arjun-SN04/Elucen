@@ -1,6 +1,6 @@
 # Elucen: Project Specification & Build Instructions
 
-> **For Claude Code:** This document is the source of truth for the Elucen project. Read it fully before writing any code. Build it **phase by phase** (see Section 12). Do not start a later phase until the current phase meets its acceptance criteria and I have confirmed it.
+> **For contributors:** This document is the source of truth for the Elucen project. Read it fully before writing any code. Build it **phase by phase** (see Section 12). Do not start a later phase until the current phase meets its acceptance criteria and I have confirmed it.
 
 ---
 
