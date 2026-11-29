@@ -5,14 +5,13 @@ import {
   Globe,
   Hash,
   PlayCircle,
-  ShieldCheck,
-  Users,
   type LucideIcon,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
 import { Logo, LogoMark } from "@/components/brand/logo";
+import { FeatureTabs } from "@/components/landing/feature-tabs";
 import { KnowledgeHub } from "@/components/landing/knowledge-hub";
 import { ProductWindow } from "@/components/landing/product-window";
 import { Reveal } from "@/components/landing/reveal";
@@ -141,12 +140,32 @@ export function LandingPage() {
 
         {/* ---------------------------------------------------------------- one place */}
         <section id="how-it-works" className="scroll-mt-16 border-y bg-[#f7f6f3] dark:bg-zinc-900/60">
-          <div className="mx-auto max-w-6xl px-6 py-28">
-            <SectionTitle
-              title="All your knowledge, in one place"
-              text="Every source feeds one workspace. Every team asks the same sources and gets answers they can check."
-            />
-            <Reveal delay={100} className="mt-16">
+          <div className="mx-auto grid max-w-6xl items-center gap-14 px-6 py-28 lg:grid-cols-2">
+            <div>
+              <SectionTitle
+                align="left"
+                title="All your knowledge, in one place"
+                text="Every source feeds one workspace, and everyone on the team asks the same sources."
+              />
+              <ol className="mt-10 grid gap-6">
+                {[
+                  ["Add once", "Upload a file or paste a link. Elucen reads it, splits it into passages and indexes it."],
+                  ["Ask anything", "Anyone in the workspace can ask in plain language and follow up naturally."],
+                  ["Check everything", "Each answer links to the passages it came from, so nothing rests on trust."],
+                ].map(([title, text], i) => (
+                  <Reveal key={title} delay={i * 80}>
+                    <li className="flex gap-4">
+                      <span className="text-muted-foreground w-6 shrink-0 pt-0.5 font-mono text-sm tabular-nums">0{i + 1}</span>
+                      <div>
+                        <p className="font-semibold">{title}</p>
+                        <p className="text-muted-foreground mt-1 leading-relaxed">{text}</p>
+                      </div>
+                    </li>
+                  </Reveal>
+                ))}
+              </ol>
+            </div>
+            <Reveal delay={120}>
               <KnowledgeHub />
             </Reveal>
           </div>
@@ -155,77 +174,9 @@ export function LandingPage() {
         {/* ---------------------------------------------------------------- trust */}
         <section id="features" className="mx-auto max-w-6xl scroll-mt-24 px-6 py-28">
           <SectionTitle title="Answers you can actually trust" text="Elucen is built so you never have to take an answer on faith." />
-          <div className="mt-16 grid gap-5 md:grid-cols-3">
-            <Reveal>
-              <div className="bg-card flex h-full flex-col overflow-hidden rounded-2xl border">
-                <div className="bg-muted/50 flex-1 border-b p-6">
-                  <div className="bg-background rounded-lg border p-4 text-[13px] leading-relaxed shadow-sm">
-                    Most new seats came from operations teams.{" "}
-                    <mark className="rounded-sm bg-amber-200/80 px-0.5 dark:bg-amber-400/30 dark:text-zinc-100">
-                      Mid-sized teams grew fastest, up 38%.
-                    </mark>
-                    <span className="text-muted-foreground mt-3 flex items-center gap-1.5 text-xs">
-                      <FileText className="size-3 text-red-500" aria-hidden /> Market report · p. 14
-                    </span>
-                  </div>
-                </div>
-                <div className="p-6">
-                  <h3 className="text-lg font-semibold tracking-tight">The exact sentence</h3>
-                  <p className="text-muted-foreground mt-2 text-[15px] leading-relaxed">
-                    Citations open the PDF at the right page with the supporting sentence highlighted, or a video at the right moment.
-                  </p>
-                </div>
-              </div>
-            </Reveal>
-            <Reveal delay={80}>
-              <div className="bg-card flex h-full flex-col overflow-hidden rounded-2xl border">
-                <div className="bg-muted/50 flex-1 border-b p-6">
-                  <div className="flex gap-2.5">
-                    <LogoMark className="size-6" />
-                    <p className="bg-background rounded-lg rounded-tl-sm border px-3.5 py-2.5 text-[13px] leading-relaxed shadow-sm">
-                      I couldn&apos;t find this in your sources. A report covering 2024 pricing would let me answer.
-                    </p>
-                  </div>
-                </div>
-                <div className="p-6">
-                  <h3 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-                    <ShieldCheck className="size-4" aria-hidden /> No guessing
-                  </h3>
-                  <p className="text-muted-foreground mt-2 text-[15px] leading-relaxed">
-                    Elucen answers only from your sources. When they don&apos;t cover a question, it says so and suggests what to add.
-                  </p>
-                </div>
-              </div>
-            </Reveal>
-            <Reveal delay={160}>
-              <div className="bg-card flex h-full flex-col overflow-hidden rounded-2xl border">
-                <div className="bg-muted/50 flex-1 border-b p-6">
-                  <ul className="bg-background divide-y rounded-lg border text-[13px] shadow-sm">
-                    {[
-                      ["Priya", "Owner"],
-                      ["Daniel", "Admin"],
-                      ["Mei", "Editor"],
-                      ["Sam", "Viewer"],
-                    ].map(([name, role]) => (
-                      <li key={name} className="flex items-center gap-2.5 px-3.5 py-2">
-                        <span className="bg-muted grid size-6 place-items-center rounded-full text-[10px] font-semibold">{name!.slice(0, 1)}</span>
-                        {name}
-                        <span className="text-muted-foreground bg-muted ml-auto rounded px-1.5 py-0.5 text-[11px]">{role}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <div className="p-6">
-                  <h3 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-                    <Users className="size-4" aria-hidden /> Private, shared workspaces
-                  </h3>
-                  <p className="text-muted-foreground mt-2 text-[15px] leading-relaxed">
-                    Invite your team with roles. Only members see a workspace, and access is checked on every request.
-                  </p>
-                </div>
-              </div>
-            </Reveal>
-          </div>
+          <Reveal delay={100} className="mt-16">
+            <FeatureTabs />
+          </Reveal>
         </section>
 
         {/* ---------------------------------------------------------------- who it's for */}

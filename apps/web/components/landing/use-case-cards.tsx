@@ -1,82 +1,60 @@
-import { FileText, Globe, Hash, MessageSquare, PlayCircle } from "lucide-react";
 import Image from "next/image";
-
-import { LogoMark } from "@/components/brand/logo";
 
 const CASES = [
   {
     photo: "/photos/review.webp",
     alt: "Two people reviewing printed documents at a table",
     title: "Policy and legal teams",
-    text: "Find the clause, see the page.",
-    workspace: "Policies",
-    items: [
-      { icon: FileText, label: "Employee handbook.pdf" },
-      { icon: FileText, label: "Vendor contract.pdf" },
-    ],
+    text: "Find the clause, and see the page it's on.",
+    tags: ["Contracts", "Policies"],
   },
   {
     photo: "/photos/team.webp",
     alt: "A team gathered around a laptop",
     title: "Product teams",
-    text: "One place to ask about research and specs.",
-    workspace: "Product",
-    items: [
-      { icon: Hash, label: "Interview notes.md" },
-      { icon: Globe, label: "Competitor pages" },
-    ],
+    text: "One place to ask about research, specs and decisions.",
+    tags: ["Interviews", "Specs"],
   },
   {
     photo: "/photos/library.webp",
     alt: "A library with tall bookshelves",
     title: "Researchers",
-    text: "Trace every finding back to its source.",
-    workspace: "Thesis",
-    items: [
-      { icon: FileText, label: "Literature review.pdf" },
-      { icon: PlayCircle, label: "Conference talk" },
-    ],
+    text: "Trace every finding back to the paper it came from.",
+    tags: ["Papers", "Talks"],
   },
   {
     photo: "/photos/hero.webp",
     alt: "A student working on a laptop",
     title: "Students",
-    text: "Study from your own readings and lectures.",
-    workspace: "Biology 201",
-    items: [
-      { icon: PlayCircle, label: "Lecture 4 recording" },
-      { icon: FileText, label: "Chapter 7.pdf" },
-    ],
+    text: "Study from your own readings and recorded lectures.",
+    tags: ["Readings", "Lectures"],
   },
 ];
 
-/** Photo cards with a small workspace sidebar, in a horizontal scroller (like customer cards). */
+/** A clean 2×2 grid of photo cards with the text set on the image. */
 export function UseCaseCards() {
   return (
-    <div className="-mx-6 flex snap-x snap-mandatory gap-4 overflow-x-auto px-6 pb-4 [scrollbar-width:thin]">
+    <div className="grid gap-5 sm:grid-cols-2">
       {CASES.map((c) => (
-        <article key={c.title} className="bg-card w-[19rem] shrink-0 snap-start overflow-hidden rounded-2xl border sm:w-[22rem]">
-          <div className="relative h-56">
-            <Image src={c.photo} alt={c.alt} fill sizes="352px" className="object-cover" />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" aria-hidden />
-            {/* Mini sidebar */}
-            <div className="bg-background/95 text-foreground absolute bottom-3 left-3 w-48 rounded-lg border p-2 text-[11px] shadow-lg" aria-hidden>
-              <div className="flex items-center gap-1.5 px-1 pb-1.5 font-semibold">
-                <LogoMark className="size-4" /> {c.workspace}
-              </div>
-              <span className="bg-muted flex items-center gap-1.5 rounded px-1.5 py-1 font-medium">
-                <MessageSquare className="size-3" /> Chat
-              </span>
-              {c.items.map(({ icon: Icon, label }) => (
-                <span key={label} className="text-muted-foreground flex items-center gap-1.5 truncate px-1.5 py-1">
-                  <Icon className="size-3 shrink-0" /> {label}
+        <article key={c.title} className="group relative aspect-[4/3] overflow-hidden rounded-2xl">
+          <Image
+            src={c.photo}
+            alt={c.alt}
+            fill
+            sizes="(min-width: 640px) 50vw, 100vw"
+            className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" aria-hidden />
+          <div className="absolute inset-x-0 bottom-0 p-6 text-white sm:p-7">
+            <div className="flex gap-1.5">
+              {c.tags.map((tag) => (
+                <span key={tag} className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-medium backdrop-blur-sm">
+                  {tag}
                 </span>
               ))}
             </div>
-          </div>
-          <div className="p-5">
-            <h3 className="font-semibold">{c.title}</h3>
-            <p className="text-muted-foreground mt-1 text-sm">{c.text}</p>
+            <h3 className="mt-3 text-xl font-semibold tracking-tight">{c.title}</h3>
+            <p className="mt-1 text-white/80">{c.text}</p>
           </div>
         </article>
       ))}
