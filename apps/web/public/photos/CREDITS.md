@@ -9,7 +9,7 @@ Photos from [Unsplash](https://unsplash.com), used under the [Unsplash License](
 | clouds.webp | Pascal Debrunner | https://unsplash.com/photos/3jacF_oRSQA |
 | watercolor.webp | Smithsonian | https://unsplash.com/photos/k1OoIILF9yo |
 | fog.webp | Zetong Li | https://unsplash.com/photos/Uu1MoLHczCo |
-| case-legal.webp | Markus Spiske | https://unsplash.com/photos/7PMGUqYQpYc |
-| case-product.webp | UX Store | https://unsplash.com/photos/jJT2r2n7lYA |
-| case-research.webp | Yen Vu | https://unsplash.com/photos/07d1RdYYRjM |
-| case-study.webp | Nathan Dumlao | https://unsplash.com/photos/ewGMqs2tmJI |
+| people-legal.webp | Gabrielle Henderson | https://unsplash.com/photos/HJckKnwCXxQ |
+| people-product.webp | Paymo | https://unsplash.com/photos/cD6KxGylYo4 |
+| people-research.webp | Sasun Bughdaryan | https://unsplash.com/photos/RcFAc-3HMlg |
+| people-study.webp | Zoshua Colah | https://unsplash.com/photos/klbApl9mxr0 |
