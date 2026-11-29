@@ -128,3 +128,9 @@
     @apply font-sans;
   }
 }
+/* Cited passage in the PDF viewer's (transparent) text layer. */
+.react-pdf__Page__textContent mark.pdf-hit {
+  background: oklch(0.85 0.17 85 / 0.45);
+  color: transparent;
+  border-radius: 2px;
+}

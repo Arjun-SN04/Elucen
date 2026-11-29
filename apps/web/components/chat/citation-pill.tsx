@@ -1,0 +1,49 @@
+"use client";
+
+import type { Citation } from "@elucen/api-client";
+
+import { SourceIcon } from "@/components/sources/source-icon";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
+import { asLocator, locationLabel } from "@/lib/locator";
+import { useViewerStore } from "@/stores/viewer-store";
+
+export function openCitation(citation: Citation) {
+  useViewerStore.getState().open({
+    sourceId: citation.source_id,
+    title: citation.source_title,
+    type: citation.source_type,
+    locator: asLocator(citation.locator),
+    quote: citation.quote,
+  });
+}
+
+/** A small numbered pill. Hover shows the source and snippet; click opens the source viewer. */
+export function CitationPill({ citation }: { citation: Citation }) {
+  const location = locationLabel(asLocator(citation.locator));
+  return (
+    <HoverCard openDelay={150} closeDelay={80}>
+      <HoverCardTrigger asChild>
+        <button
+          type="button"
+          onClick={() => openCitation(citation)}
+          className="bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground focus-visible:ring-ring mx-0.5 inline-flex h-[1.15rem] min-w-[1.15rem] -translate-y-px items-center justify-center rounded-full px-1 align-middle text-[0.7rem] leading-none font-semibold tabular-nums transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          aria-label={`Source ${citation.marker}: ${citation.source_title}${location ? `, ${location}` : ""}`}
+          data-testid="citation-pill"
+        >
+          {citation.marker}
+        </button>
+      </HoverCardTrigger>
+      <HoverCardContent className="w-80" side="top">
+        <div className="grid gap-2">
+          <div className="flex min-w-0 items-center gap-2 text-sm font-medium">
+            <SourceIcon type={citation.source_type} />
+            <span className="truncate">{citation.source_title}</span>
+          </div>
+          {location && <p className="text-muted-foreground text-xs">{location}</p>}
+          <p className="text-muted-foreground line-clamp-5 text-xs leading-relaxed">{citation.quote}</p>
+          <p className="text-primary text-xs">Click to open the source</p>
+        </div>
+      </HoverCardContent>
+    </HoverCard>
+  );
+}

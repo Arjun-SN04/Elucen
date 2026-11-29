@@ -9,7 +9,9 @@ import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { SourceViewer } from "@/components/viewer/source-viewer";
 import { WorkspaceProvider } from "@/components/workspace/workspace-context";
+import { useWorkspaceEvents } from "@/hooks/use-workspace-events";
 import { useWorkspace } from "@/hooks/use-workspaces";
 import { ApiError } from "@/lib/api";
 import { useWorkspaceStore } from "@/stores/workspace-store";
@@ -45,6 +47,7 @@ export function WorkspaceShell({ workspaceId, children }: { workspaceId: string;
 
   return (
     <WorkspaceProvider workspace={workspace.data}>
+      <WorkspaceEvents workspaceId={workspace.data.id} />
       <SidebarProvider>
         <AppSidebar />
         <SidebarInset>
@@ -59,6 +62,13 @@ export function WorkspaceShell({ workspaceId, children }: { workspaceId: string;
           <div className="flex-1">{children}</div>
         </SidebarInset>
       </SidebarProvider>
+      <SourceViewer />
     </WorkspaceProvider>
   );
+}
+
+/** Live source progress for the whole workspace (rendered only once the workspace loaded). */
+function WorkspaceEvents({ workspaceId }: { workspaceId: string }) {
+  useWorkspaceEvents(workspaceId);
+  return null;
 }

@@ -12,6 +12,8 @@ if (process.env.BETTER_AUTH_SECRET === undefined) {
 const schema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    // The deployment, shared with apps/api. Not NODE_ENV: `next build` always sets that to production.
+    ENVIRONMENT: z.enum(["development", "test", "production"]).default("development"),
     DATABASE_URL: z.string().min(1),
     BETTER_AUTH_SECRET: z.string().min(16, "BETTER_AUTH_SECRET must be at least 16 characters"),
     BETTER_AUTH_URL: z.url(),
@@ -35,7 +37,7 @@ const schema = z
       .optional()
       .transform((v) => v !== "false"),
   })
-  .refine((env) => env.NODE_ENV !== "production" || env.REQUIRE_EMAIL_VERIFICATION, {
+  .refine((env) => env.ENVIRONMENT !== "production" || env.REQUIRE_EMAIL_VERIFICATION, {
     path: ["REQUIRE_EMAIL_VERIFICATION"],
     message: "can't be false in production",
   });

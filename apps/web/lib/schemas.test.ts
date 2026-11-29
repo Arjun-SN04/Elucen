@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { inviteSchema, safeNext, signUpSchema } from "./schemas";
+import { fileProblem, inviteSchema, linkSchema, safeNext, signUpSchema } from "./schemas";
 
 describe("safeNext", () => {
   it("allows same-site paths", () => {
@@ -26,5 +26,20 @@ describe("form schemas", () => {
   it("requires an 8+ character password on sign-up", () => {
     expect(signUpSchema.safeParse({ name: "A", email: "a@b.co", password: "short" }).success).toBe(false);
     expect(signUpSchema.safeParse({ name: "A", email: "a@b.co", password: "long-enough" }).success).toBe(true);
+  });
+});
+
+describe("sources", () => {
+  it("validates links", () => {
+    expect(linkSchema.safeParse({ url: "https://example.com/a" }).success).toBe(true);
+    expect(linkSchema.safeParse({ url: "example.com" }).success).toBe(false);
+    expect(linkSchema.safeParse({ url: "javascript:alert(1)" }).success).toBe(false);
+  });
+
+  it("explains unsupported files", () => {
+    expect(fileProblem({ name: "notes.MD", size: 10 })).toBeNull();
+    expect(fileProblem({ name: "photo.png", size: 10 })).toMatch(/upload a PDF/);
+    expect(fileProblem({ name: "big.pdf", size: 60 * 1024 * 1024 }, 50)).toMatch(/larger than 50 MB/);
+    expect(fileProblem({ name: "empty.txt", size: 0 })).toMatch(/empty/);
   });
 });

@@ -1,0 +1,51 @@
+import { CirclePlay, FileText, FileType2, Globe, Hash, type LucideIcon } from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import type { Source } from "@/hooks/use-sources";
+import { cn } from "@/lib/utils";
+
+const ICONS: Record<string, { icon: LucideIcon; label: string; className: string }> = {
+  pdf: { icon: FileText, label: "PDF", className: "text-red-600 dark:text-red-400" },
+  docx: { icon: FileType2, label: "Word document", className: "text-blue-600 dark:text-blue-400" },
+  txt: { icon: FileText, label: "Text file", className: "text-muted-foreground" },
+  md: { icon: Hash, label: "Markdown", className: "text-muted-foreground" },
+  url: { icon: Globe, label: "Web page", className: "text-emerald-600 dark:text-emerald-400" },
+  youtube: { icon: CirclePlay, label: "YouTube video", className: "text-red-600 dark:text-red-400" },
+};
+
+export function sourceTypeLabel(type: string): string {
+  return ICONS[type]?.label ?? "Source";
+}
+
+export function SourceIcon({ type, className }: { type: string; className?: string }) {
+  const entry = ICONS[type] ?? ICONS.txt!;
+  const Icon = entry.icon;
+  return <Icon className={cn("size-4 shrink-0", entry.className, className)} aria-label={entry.label} role="img" />;
+}
+
+export function SourceStatus({ source }: { source: Pick<Source, "status" | "progress" | "error"> }) {
+  if (source.status === "ready") {
+    return (
+      <Badge variant="secondary" className="font-normal">
+        Ready
+      </Badge>
+    );
+  }
+  if (source.status === "failed") {
+    return (
+      <Badge variant="destructive" className="font-normal" title={source.error ?? undefined}>
+        Failed
+      </Badge>
+    );
+  }
+  const label = source.status === "pending" ? "Queued" : `Processing ${source.progress}%`;
+  return (
+    <div className="flex min-w-32 items-center gap-2" role="status" aria-label={label}>
+      <Progress value={source.status === "pending" ? 2 : source.progress} className="h-1.5 w-20" />
+      <span className="text-muted-foreground text-xs tabular-nums">
+        {source.status === "pending" ? "Queued" : `${source.progress}%`}
+      </span>
+    </div>
+  );
+}

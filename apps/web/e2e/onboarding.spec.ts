@@ -1,5 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
+import { signUp } from "./auth";
 import { waitForLink } from "./mail";
 
 /**
@@ -10,21 +11,6 @@ import { waitForLink } from "./mail";
 const run = Date.now().toString(36);
 const alice = { name: "Alice Example", email: `alice-${run}@example.com`, password: "correct-horse-battery" };
 const bob = { name: "Bob Example", email: `bob-${run}@example.com`, password: "correct-horse-battery" };
-
-async function signUp(page: Page, user: typeof alice, startUrl = "/sign-up") {
-  await page.goto(startUrl);
-  await page.getByLabel("Name").fill(user.name);
-  await page.getByLabel("Email").fill(user.email);
-  await page.getByLabel("Password").fill(user.password);
-  await page.getByRole("button", { name: "Create account" }).click();
-  await page.waitForURL((url) => url.pathname !== "/sign-up");
-
-  // With REQUIRE_EMAIL_VERIFICATION=false the user is signed in straight away.
-  if (new URL(page.url()).pathname !== "/verify-email") return;
-  await expect(page.getByText("Check your inbox")).toBeVisible();
-  const link = await waitForLink(user.email, /https?:\/\/\S+\/api\/auth\/verify-email\?token=\S+/);
-  await page.goto(link);
-}
 
 test("sign up, get a workspace, invite a teammate who accepts", async ({ browser }) => {
   // --- Alice signs up and lands in her personal workspace.

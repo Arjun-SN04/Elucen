@@ -1,6 +1,6 @@
 "use client";
 
-import { UserPlus, Users } from "lucide-react";
+import { ArrowRight, Library, MessageSquare, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 
 import { UserAvatar } from "@/components/layout/user-avatar";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentWorkspace } from "@/components/workspace/workspace-context";
+import { useReadySources } from "@/hooks/use-sources";
 import { useMembers } from "@/hooks/use-workspaces";
 import { atLeast, ROLE_LABELS } from "@/lib/roles";
 
@@ -17,6 +18,9 @@ export function WorkspaceHome() {
   const list = members.data?.pages.flatMap((p) => p.items) ?? [];
   const canInvite = atLeast(workspace.role, "admin");
   const roleLabel = ROLE_LABELS[workspace.role].toLowerCase();
+  const ready = useReadySources(workspace.id);
+  const sourceCount = ready.data?.length ?? 0;
+  const canAdd = atLeast(workspace.role, "editor");
 
   return (
     <div className="mx-auto grid max-w-3xl gap-6 p-6 md:p-10">
@@ -25,6 +29,36 @@ export function WorkspaceHome() {
         <p className="text-muted-foreground mt-1 text-sm">
           You&apos;re {/^[aeiou]/i.test(roleLabel) ? "an" : "a"} {roleLabel} in this workspace.
         </p>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Link
+          href={`/w/${workspace.id}/chat`}
+          className="group hover:bg-muted/40 focus-visible:ring-ring rounded-xl border p-5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        >
+          <MessageSquare className="text-primary mb-3 size-5" aria-hidden />
+          <p className="flex items-center gap-1 font-medium">
+            Ask a question <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+          </p>
+          <p className="text-muted-foreground mt-1 text-sm">
+            {sourceCount
+              ? "Get answers from your sources, with citations to the exact page or moment."
+              : "Once you've added sources, ask anything about them."}
+          </p>
+        </Link>
+        <Link
+          href={`/w/${workspace.id}/sources`}
+          className="group hover:bg-muted/40 focus-visible:ring-ring rounded-xl border p-5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        >
+          <Library className="text-primary mb-3 size-5" aria-hidden />
+          <p className="flex items-center gap-1 font-medium">
+            {sourceCount ? `${sourceCount} source${sourceCount === 1 ? "" : "s"}` : canAdd ? "Add sources" : "Sources"}
+            <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+          </p>
+          <p className="text-muted-foreground mt-1 text-sm">
+            {canAdd ? "Upload PDFs and documents, or add web pages and YouTube videos." : "Browse what this workspace knows."}
+          </p>
+        </Link>
       </div>
 
       <Card>

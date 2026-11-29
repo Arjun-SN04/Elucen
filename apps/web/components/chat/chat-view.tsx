@@ -1,0 +1,155 @@
+"use client";
+
+import { AlertCircle, RefreshCw } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useRef } from "react";
+import { toast } from "sonner";
+
+import { Composer } from "@/components/chat/composer";
+import { AssistantMessage, UserMessage } from "@/components/chat/message-item";
+import { ScopePicker } from "@/components/chat/scope-picker";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useCurrentWorkspace } from "@/components/workspace/workspace-context";
+import {
+  useAnswerStream,
+  useConversation,
+  useMessageFeedback,
+  useUpdateConversation,
+} from "@/hooks/use-chat";
+import { ApiError } from "@/lib/api";
+import { useChatStore } from "@/stores/chat-store";
+
+export function ChatView({ conversationId }: { conversationId: string }) {
+  const workspace = useCurrentWorkspace();
+  const conversation = useConversation(workspace.id, conversationId);
+  const update = useUpdateConversation(workspace.id, conversationId);
+  const feedback = useMessageFeedback(workspace.id, conversationId);
+  const { pending, busy, send, regenerate, stop, dismissError } = useAnswerStream(workspace.id, conversationId);
+  const peekPending = useChatStore((s) => s.peekPendingQuestion);
+  const clearPending = useChatStore((s) => s.clearPendingQuestion);
+  const bottom = useRef<HTMLDivElement>(null);
+
+  // A question typed on the new-chat screen is sent when this page opens, and forgotten once
+  // its answer is under way.
+  useEffect(() => {
+    const question = peekPending(conversationId);
+    if (question) void send(question);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once per conversation
+  }, [conversationId]);
+  useEffect(() => {
+    if (pending && pending.status !== "searching") clearPending(conversationId);
+  }, [pending, conversationId, clearPending]);
+
+  const messages = conversation.data?.messages ?? [];
+  // While regenerating, hide the answer being replaced.
+  const visible =
+    pending && pending.question === null && messages.at(-1)?.role === "assistant" ? messages.slice(0, -1) : messages;
+  // While a new question streams, the refetched conversation may already contain it.
+  const showPendingQuestion =
+    pending?.question != null && !(visible.at(-1)?.role === "user" && visible.at(-1)?.content === pending.question);
+
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ block: "end" });
+  }, [messages.length, pending?.text, pending?.status]);
+
+  if (conversation.isPending) {
+    return (
+      <div className="mx-auto grid w-full max-w-3xl gap-4 p-6">
+        <Skeleton className="ml-auto h-10 w-1/2" />
+        <Skeleton className="h-24 w-full" />
+      </div>
+    );
+  }
+  if (conversation.error) {
+    const notFound = conversation.error instanceof ApiError && conversation.error.status === 404;
+    return (
+      <div className="grid flex-1 place-items-center p-6 text-center">
+        <div className="grid gap-3">
+          <p className="font-medium">{notFound ? "Conversation not found" : "Couldn't load this conversation"}</p>
+          <Button asChild variant="outline">
+            <Link href={`/w/${workspace.id}/chat`}>Start a new chat</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const data = conversation.data;
+  const lastAssistant = [...visible].reverse().find((m) => m.role === "assistant");
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto grid w-full max-w-3xl gap-6 px-4 pt-12 pb-6 md:px-6 md:pt-8" aria-live="polite">
+          {visible.length === 0 && !pending && (
+            <p className="text-muted-foreground py-12 text-center text-sm">Ask a question to get started.</p>
+          )}
+          {visible.map((m) =>
+            m.role === "user" ? (
+              <UserMessage key={m.id} content={m.content} />
+            ) : (
+              <AssistantMessage
+                key={m.id}
+                content={m.content}
+                citations={m.citations}
+                feedback={m.feedback}
+                onFeedback={(value) =>
+                  feedback.mutate({ messageId: m.id, feedback: value }, { onError: (error) => toast.error(error.message) })
+                }
+                onRegenerate={!busy && m.id === lastAssistant?.id ? () => void regenerate() : undefined}
+              />
+            ),
+          )}
+          {pending && (
+            <>
+              {showPendingQuestion && <UserMessage content={pending.question!} />}
+              {pending.status === "error" ? (
+                <div role="alert" className="border-destructive/40 bg-destructive/5 flex items-start gap-3 rounded-lg border p-3 text-sm">
+                  <AlertCircle className="text-destructive mt-0.5 size-4 shrink-0" aria-hidden />
+                  <div className="grid flex-1 gap-2">
+                    <p>{pending.error}</p>
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="outline" onClick={() => void regenerate()}>
+                        <RefreshCw className="size-3.5" aria-hidden /> Try again
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={dismissError}>
+                        Dismiss
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <AssistantMessage
+                  content={pending.text}
+                  citations={pending.citations ?? pending.candidates}
+                  streaming={pending.status !== "done"}
+                  status={pending.status === "searching" ? "Searching your sources…" : "Writing…"}
+                />
+              )}
+            </>
+          )}
+          <div ref={bottom} />
+        </div>
+      </div>
+      <div className="mx-auto w-full max-w-3xl px-4 pb-4 md:px-6">
+        <Composer
+          busy={busy}
+          onSend={(text) => void send(text)}
+          onStop={stop}
+          footer={
+            <ScopePicker
+              workspaceId={workspace.id}
+              value={data.source_ids ?? null}
+              disabled={busy || update.isPending}
+              onChange={(value) => update.mutate({ source_ids: value }, { onError: (error) => toast.error(error.message) })}
+            />
+          }
+        />
+        <p className="text-muted-foreground mt-2 text-center text-xs">
+          Answers come from your sources. Check the citations for anything important.
+        </p>
+      </div>
+    </div>
+  );
+}

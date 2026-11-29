@@ -5,7 +5,7 @@ import { createApiClient } from "@elucen/api-client";
 export { ApiError, unwrap } from "@elucen/api-client";
 export type { Schemas } from "@elucen/api-client";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const REFRESH_MARGIN_MS = 60_000;
 
 let cached: { token: string; expiresAt: number } | null = null;

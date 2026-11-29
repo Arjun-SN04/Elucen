@@ -9,6 +9,10 @@ loadEnvConfig(path.resolve(__dirname, "../.."), process.env.NODE_ENV !== "produc
 
 const isProd = process.env.NODE_ENV === "production";
 const apiOrigin = new URL(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").origin;
+// Browsers upload to and download from object storage directly (presigned URLs).
+const storageOrigin = new URL(
+  process.env.S3_PUBLIC_ENDPOINT_URL || process.env.S3_ENDPOINT_URL || "http://localhost:9000",
+).origin;
 
 const csp = [
   "default-src 'self'",
@@ -17,7 +21,11 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  `connect-src 'self' ${apiOrigin}${isProd ? "" : " ws:"}`,
+  `connect-src 'self' ${apiOrigin} ${storageOrigin}${isProd ? "" : " ws:"}`,
+  // pdf.js runs in a worker served from our own origin.
+  "worker-src 'self' blob:",
+  // Cited YouTube videos play in a privacy-enhanced embed.
+  "frame-src https://www.youtube-nocookie.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self' https://accounts.google.com https://github.com",

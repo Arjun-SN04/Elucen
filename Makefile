@@ -21,8 +21,9 @@ install: ## Install JS and Python dependencies
 	pnpm install
 	$(API) uv sync
 
-up: ## Start the full stack in Docker (postgres, redis, minio, mailpit, api, web)
-	$(COMPOSE) up -d --build
+up: ## Start the full stack in Docker (postgres, redis, minio, mailpit, api, worker, web)
+	@# --renew-anon-volumes: rebuilds node_modules/.next inside the web container after dependency changes.
+	$(COMPOSE) up -d --build --renew-anon-volumes
 
 infra: ## Start only infrastructure (postgres, redis, minio, mailpit) for running apps locally
 	$(COMPOSE) up -d --wait postgres redis minio mailpit
