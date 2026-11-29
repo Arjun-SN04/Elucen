@@ -5,7 +5,7 @@ from pathlib import Path
 
 _DIR = Path(__file__).parent
 
-ANSWER = "answer_v1"
+ANSWER = "answer_v2"
 CONDENSE = "condense_v1"
 SUGGEST = "suggest_v1"
 

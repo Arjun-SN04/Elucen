@@ -156,7 +156,11 @@ Short records of non-obvious choices: what, why, and what else was considered. N
 
 ### D35. Running on real models (Groq gpt-oss, Gemini)
 - **Fast model:** `groq/openai/gpt-oss-20b` is now the default. `llama-3.1-8b-instant` isn't available to every Groq account.
-- **Reasoning effort:** gpt-oss models are reasoning models. With a small `max_tokens` they spent the whole budget thinking and returned empty text (starter questions came back empty). `LLM_REASONING_EFFORT=low` is now passed on every call; providers that don't support it drop it.
+- **Reasoning effort:** gpt-oss models are reasoning models, and the right level depends on the task.
+  - Fast tasks use `FAST_REASONING_EFFORT=low`. With the provider default and a small `max_tokens`, they spent the whole budget thinking and returned empty text (starter questions came back empty).
+  - Answers use `LLM_REASONING_EFFORT=medium`. At low effort, "who is the author of the anime Black Clover?" was refused even though the context said the manga it adapts was written by Yūki Tabata; at medium effort it answered and noted the distinction.
+  - Providers that don't support the parameter drop it.
+- **Answer prompt v2** (`answer_v2.md`): read questions generously (typos, close wording, an adaptation versus its original), and say "couldn't find" only when the sources have nothing relevant. Answering only from the sources, with citations, is unchanged.
 - **Citation markers:** gpt-oss writes citations as `【1】` or `【1†L3-L5】`. The API normalises these to `[1]` before resolving and saving citations, and the web app does the same while streaming. The prompt asks for plain `[1]` too.
 - **Citation narrowing:** words shared by many sentences of a passage ("page", the document's title) now count less, and words with digits count more. "Page 7 mentions Marker007" therefore points at the Marker007 sentence on page 7, not at "This is page 1 of the field guide".
 - **Free-plan limits:** Groq's free plan allows 8,000 tokens per minute for gpt-oss-120b. The local and production env files lower the passage budget (6 passages, 3,500 tokens), and the Gemini fallback answers when Groq is rate-limited. Multiple keys are not rotated: Groq's limits apply per organisation, and spreading load across accounts to get around them isn't something the app should do.
