@@ -2,29 +2,30 @@ import Image from "next/image";
 
 const CASES = [
   {
-    photo: "/photos/review.webp",
-    alt: "Two people reviewing printed documents at a table",
+    photo: "/photos/use-legal.webp",
+    alt: "A fountain pen resting on a handwritten letter",
     title: "Policy and legal teams",
     text: "Find the clause, and see the page it's on.",
     tags: ["Contracts", "Policies"],
   },
   {
-    photo: "/photos/team.webp",
-    alt: "A team gathered around a laptop",
+    photo: "/photos/use-product.webp",
+    alt: "Yellow sticky notes and a marker on a white desk",
     title: "Product teams",
     text: "One place to ask about research, specs and decisions.",
     tags: ["Interviews", "Specs"],
   },
   {
-    photo: "/photos/library.webp",
-    alt: "A library with tall bookshelves",
+    photo: "/photos/use-research.webp",
+    alt: "Stacks of papers and books on a desk in sunlight",
     title: "Researchers",
     text: "Trace every finding back to the paper it came from.",
     tags: ["Papers", "Talks"],
   },
   {
-    photo: "/photos/hero.webp",
-    alt: "A student working on a laptop",
+    photo: "/photos/use-study.webp",
+    position: "center 78%",
+    alt: "A book and a cup of tea by a bright window",
     title: "Students",
     text: "Study from your own readings and recorded lectures.",
     tags: ["Readings", "Lectures"],
@@ -42,6 +43,7 @@ export function UseCaseCards() {
             alt={c.alt}
             fill
             sizes="(min-width: 640px) 50vw, 100vw"
+            style={{ objectPosition: (c as { position?: string }).position ?? "center" }}
             className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" aria-hidden />
