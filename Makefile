@@ -35,11 +35,14 @@ down: ## Stop the Docker stack
 logs: ## Tail Docker logs
 	$(COMPOSE) logs -f --tail=100
 
-dev: infra migrate ## Run infra in Docker and api + web locally with hot reload
-	$(MAKE) -j2 dev-api dev-web
+dev: infra migrate ## Run infra in Docker and api + worker + web locally with hot reload
+	$(MAKE) -j3 dev-api dev-worker dev-web
 
 dev-api: ## Run the API locally (http://localhost:8000)
 	$(API) uv run uvicorn app.main:app --reload --port 8000
+
+dev-worker: ## Run the Celery worker locally (restarts on code changes)
+	$(API) uv run watchfiles --filter python "celery -A app.worker.celery_app worker --loglevel=INFO --concurrency=2" app
 
 dev-web: ## Run the web app locally (http://localhost:3000)
 	pnpm --filter web dev

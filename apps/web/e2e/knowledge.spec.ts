@@ -9,7 +9,7 @@ import { newUser, signUp } from "./auth";
  * question -> the streamed answer cites the PDF -> the citation opens the right page.
  *
  * The fixture PDF has 12 pages; page N contains the unique word MarkerNNN. CI runs the API
- * with LLM_FAKE=true, so answers are deterministic; with real models the same flow applies.
+ * with LLM_FAKE=true, so answers (and the cited page) are deterministic.
  */
 
 const FIXTURE = path.join(__dirname, "fixtures", "field-guide.pdf");
