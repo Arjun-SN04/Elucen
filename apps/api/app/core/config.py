@@ -16,6 +16,8 @@ class Settings(BaseSettings):
         env_file=(_REPO_ROOT / ".env", ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
+        # An empty value in .env means "not set": use the default.
+        env_ignore_empty=True,
     )
 
     environment: Literal["development", "test", "production"] = "development"
@@ -23,6 +25,9 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+asyncpg://elucen:elucen@localhost:5432/elucen"
     db_pool_size: int = 10
+    # Whether DATABASE_URL points at a transaction-mode pooler (PgBouncer). None = detect
+    # Neon "-pooler" hosts and Supabase's pooler; set explicitly for other providers.
+    database_pooled: bool | None = None
 
     web_origin: str = "http://localhost:3000"
 

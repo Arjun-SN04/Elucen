@@ -5,10 +5,12 @@ from typing import Any
 from alembic import context
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.pool import NullPool
 
 import app.db.models  # noqa: F401  (registers models on Base.metadata)
 from app.core.config import get_settings
 from app.db.base import Base
+from app.db.url import asyncpg_target
 
 config = context.config
 if config.config_file_name is not None:
@@ -29,7 +31,7 @@ def _url() -> str:
 
 def run_migrations_offline() -> None:
     context.configure(
-        url=_url(),
+        url=asyncpg_target(_url()).url,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
@@ -52,7 +54,8 @@ def do_run_migrations(connection: Connection) -> None:
 
 
 async def run_async_migrations() -> None:
-    engine = create_async_engine(_url())
+    target = asyncpg_target(_url(), pooled=get_settings().database_pooled)
+    engine = create_async_engine(target.url, connect_args=target.connect_args, poolclass=NullPool)
     async with engine.connect() as connection:
         await connection.run_sync(do_run_migrations)
     await engine.dispose()

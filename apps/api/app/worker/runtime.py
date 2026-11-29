@@ -8,12 +8,10 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import redis.asyncio as aioredis
-from sqlalchemy.ext.asyncio import create_async_engine
-from sqlalchemy.pool import NullPool
 
 from app.core.config import Settings
 from app.core.events import RedisEventBus
-from app.db.session import create_sessionmaker
+from app.db.session import create_engine, create_sessionmaker
 from app.llm.services import build_ai_services
 from app.services.ingestion import IngestionDeps
 from app.storage.s3 import S3Storage
@@ -21,8 +19,8 @@ from app.storage.s3 import S3Storage
 
 @asynccontextmanager
 async def ingestion_deps(settings: Settings) -> AsyncIterator[IngestionDeps]:
-    engine = create_async_engine(settings.database_url, poolclass=NullPool)
-    redis = aioredis.from_url(settings.redis_url)
+    engine = create_engine(settings, null_pool=True)
+    redis = aioredis.from_url(settings.redis_url, health_check_interval=30, socket_keepalive=True)
     ai = build_ai_services(settings)
     try:
         yield IngestionDeps(

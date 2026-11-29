@@ -1,72 +1,162 @@
-# Deploying Elucen (single VM)
+# Deploying Elucen
 
-This runs the whole stack on one Linux VM with Docker: Caddy (HTTPS), web, API, worker,
-Postgres with pgvector, and Redis. Uploaded files live in Cloudflare R2 (any S3-compatible
-storage works). It suits a demo or a small team; see "Going further" for larger setups.
+Elucen runs on one small VM, and its data lives in managed cloud services:
 
-## What you need
+| Part | Runs on | Suggested service (free tier) |
+| --- | --- | --- |
+| Web, API, worker, HTTPS (Caddy) | Your VM, in Docker | Hetzner, DigitalOcean, Lightsail… (2 GB RAM) |
+| Postgres with pgvector | Cloud | [Neon](https://neon.tech): 0.5 GB |
+| Redis (job queue, progress events, rate limits) | Cloud | [Redis Cloud](https://redis.io/cloud): 30 MB, or [Upstash](https://upstash.com) |
+| Uploaded files | Cloud | [Cloudflare R2](https://developers.cloudflare.com/r2/): 10 GB |
+| Email (verification, invitations) | Cloud | [Resend](https://resend.com): 3,000/month |
+| AI | Cloud | [Groq](https://console.groq.com/keys) (answers), [Gemini](https://aistudio.google.com/apikey) (embeddings) |
 
-- A VM with 2+ vCPUs, 4 GB RAM and 20 GB disk (Ubuntu 24.04 or similar), with Docker Engine and the Compose plugin.
-- A domain name with an `A` (and optionally `AAAA`) record pointing at the VM. Ports 80 and 443 must be open.
-- A Cloudflare R2 bucket and an API token with read/write access to it.
-- An SMTP provider for verification and invitation emails (for example Postmark, Resend, SES or Mailgun).
-- AI keys: Groq (answers) and Gemini (embeddings) with the default models; see `.env.example`.
-
-## 1. Storage: R2 bucket and CORS
-
-Browsers upload files straight to R2 with presigned URLs, and the PDF viewer downloads them
-from R2, so the bucket needs a CORS policy for your domain. In the R2 dashboard (bucket →
-Settings → CORS policy):
-
-```json
-[
-  {
-    "AllowedOrigins": ["https://elucen.example.com"],
-    "AllowedMethods": ["GET", "PUT"],
-    "AllowedHeaders": ["Content-Type"],
-    "MaxAgeSeconds": 3600
-  }
-]
-```
-
-Create an R2 API token (Object Read & Write, limited to the bucket) and note the access key
-id, secret and the S3 endpoint `https://<account-id>.r2.cloudflarestorage.com`.
-
-## 2. Configure
+Nothing stateful runs on the VM, so you can replace or resize it without losing data. All
+settings go in `infra/prod.env`; start from the template:
 
 ```bash
-git clone <your repo> elucen && cd elucen
 cp infra/prod.env.example infra/prod.env
 ```
 
-Fill in every value in `infra/prod.env`: domain, secrets (`openssl rand -base64 32` for
-`BETTER_AUTH_SECRET`, `openssl rand -hex 24` for `POSTGRES_PASSWORD`), R2, SMTP and AI keys.
-`infra/prod.env` is git-ignored; keep it out of version control.
+Pick the **same region** for the VM, Neon and Redis (for example Frankfurt / `eu-central-1`).
+Every request talks to the database, so distance adds latency.
 
-## 3. Start
+## 1. Database: Neon
+
+1. Sign up at https://neon.tech and create a project (Postgres 16 or newer, in your region).
+2. In the dashboard open **Connect**. Choose the **Pooled connection** and copy the string.
+   It looks like
+   `postgresql://user:password@ep-xxx-pooler.eu-central-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require`.
+3. Paste it as is into `prod.env`:
+   ```
+   DATABASE_URL=postgresql://user:password@ep-xxx-pooler....neon.tech/neondb?sslmode=require&channel_binding=require
+   ```
+
+You don't need to change the URL. Both apps translate it for their drivers, and a `-pooler`
+host turns off prepared-statement caching automatically (D34). The first start creates the
+`vector` extension and every table.
+
+*Other providers:* any Postgres 16+ with the `vector` extension works, for example Supabase,
+AWS RDS or Google Cloud SQL. For a transaction-mode pooler other than Neon's or Supabase's,
+set `DATABASE_POOLED=true`.
+
+## 2. Redis: Redis Cloud (or Upstash)
+
+The worker waits for jobs with a blocking call that repeats every few seconds, which adds up to
+tens of thousands of Redis commands a day even when idle. Choose a plan that doesn't count commands:
+
+- **Redis Cloud** (free 30 MB): create a database at https://redis.io/cloud in your region,
+  then copy its public endpoint and default user password. Use TLS if the database offers it:
+  `REDIS_URL=rediss://default:<password>@<endpoint>:<port>`. Otherwise use `redis://…`.
+- **Upstash:** create a database at https://upstash.com and copy the TLS URL
+  (`rediss://default:<password>@<name>.upstash.io:6379`). The free tier's daily command limit
+  is too low for an always-on worker, so use pay-as-you-go or a fixed plan.
+
+```
+REDIS_URL=rediss://default:<password>@<host>:<port>
+```
+
+TLS (`rediss://`) is verified with the system's certificate store.
+
+## 3. Files: Cloudflare R2
+
+1. In the Cloudflare dashboard open **R2 → Create bucket**, name it `elucen`.
+2. **R2 → Manage R2 API tokens → Create API token**: permission *Object Read & Write*, limited
+   to the `elucen` bucket. Copy the access key id and secret.
+3. Note the S3 endpoint: `https://<account-id>.r2.cloudflarestorage.com`.
+4. Bucket → **Settings → CORS policy**. Browsers upload straight to R2, and the PDF viewer reads from it:
+   ```json
+   [
+     {
+       "AllowedOrigins": ["https://elucen.example.com"],
+       "AllowedMethods": ["GET", "PUT"],
+       "AllowedHeaders": ["Content-Type"],
+       "MaxAgeSeconds": 3600
+     }
+   ]
+   ```
+
+```
+S3_ENDPOINT_URL=https://<account-id>.r2.cloudflarestorage.com
+S3_PUBLIC_ENDPOINT_URL=https://<account-id>.r2.cloudflarestorage.com
+S3_ACCESS_KEY_ID=...
+S3_SECRET_ACCESS_KEY=...
+S3_BUCKET=elucen
+S3_REGION=auto
+```
+
+## 4. Email: Resend
+
+1. Sign up at https://resend.com, add your domain, and create the DNS records it lists (SPF/DKIM).
+2. Create an API key; it is the SMTP password.
+
+```
+SMTP_HOST=smtp.resend.com
+SMTP_PORT=587
+SMTP_USER=resend
+SMTP_PASSWORD=re_...
+SMTP_FROM="Elucen <no-reply@yourdomain.com>"
+SMTP_STARTTLS=true
+```
+
+## 5. AI keys
+
+`GROQ_API_KEY` from https://console.groq.com/keys and `GEMINI_API_KEY` from
+https://aistudio.google.com/apikey. `COHERE_API_KEY` (reranking) is optional.
+
+## 6. Domain and secrets
+
+1. Point an `A` record for your domain (for example `elucen.example.com`) at the VM's IP.
+2. Fill in the site settings, all with the same `https://` address:
+   ```
+   DOMAIN=elucen.example.com
+   ACME_EMAIL=you@example.com
+   WEB_ORIGIN=https://elucen.example.com
+   BETTER_AUTH_URL=https://elucen.example.com
+   AUTH_JWT_ISSUER=https://elucen.example.com
+   AUTH_JWT_AUDIENCE=https://elucen.example.com
+   ```
+3. Generate the sign-in secret on the VM: `openssl rand -base64 32` → `BETTER_AUTH_SECRET=`.
+
+Optional Google/GitHub sign-in: create OAuth apps with the callback URLs
+`https://<domain>/api/auth/callback/google` and `/api/auth/callback/github`.
+
+## 7. The VM
+
+Any Linux VM with **2 GB RAM** (1 vCPU is fine to start) and ports 80 and 443 open. Install
+Docker Engine with the Compose plugin (https://docs.docker.com/engine/install/), then:
 
 ```bash
+git clone <your repo> elucen && cd elucen
+# copy your filled-in infra/prod.env onto the VM (it is git-ignored)
 docker compose -f infra/docker-compose.prod.yml --env-file infra/prod.env up -d --build
 ```
 
-On the first start:
+The first build takes a few minutes. On start:
 
+- `migrate` applies the database migrations, then exits.
 - `web-migrate` creates Better Auth's tables, then exits.
-- `api` applies the Alembic migrations, then starts.
-- Caddy obtains a TLS certificate for `DOMAIN` (this needs DNS to point at the VM already).
+- `api`, `worker` and `web` start.
+- Caddy gets a TLS certificate for `DOMAIN`.
 
 Check it:
 
 ```bash
 docker compose -f infra/docker-compose.prod.yml --env-file infra/prod.env ps
-curl https://elucen.example.com/v1/health        # {"status":"ok"}
-curl https://elucen.example.com/v1/ready         # {"status":"ok"} once Postgres is reachable
+curl https://elucen.example.com/v1/ready      # {"status":"ok"} means the database is reachable
 ```
 
 Then sign up at `https://elucen.example.com`.
 
-The API is served under `/v1` on the same origin as the web app, so there is no
-cross-origin API traffic in production. The interactive API docs (`/docs`) are disabled.
+### Memory
+
+Measured with the production images (idle, after a few requests): API about 390 MB, worker
+about 385 MB, web about 55 MB, plus Caddy. That's under 1 GB in total. The defaults suit a 2 GB VM: one API process (`API_WORKERS=1`), one worker process
+(`WORKER_CONCURRENCY=1`) and a 384 MB heap cap for the web server (`WEB_MAX_HEAP_MB`). On a
+bigger VM, raise them in `prod.env`, for example `API_WORKERS=2` and `WORKER_CONCURRENCY=2`.
+Building the images uses more memory than running them. If a build fails on a 2 GB VM, add swap
+(`sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile`),
+or build elsewhere and push the images to a registry.
 
 ## Updating
 
@@ -75,19 +165,16 @@ git pull
 docker compose -f infra/docker-compose.prod.yml --env-file infra/prod.env up -d --build
 ```
 
-Migrations run automatically on start (Alembic for the API, Better Auth for the web app).
+Migrations run automatically before the API and web start.
 
 ## Backups
 
-Postgres holds everything except uploaded files, which are in R2. Back up the database daily, for example with a cron job:
-
-```bash
-docker compose -f infra/docker-compose.prod.yml --env-file infra/prod.env exec -T postgres \
-  pg_dump -U elucen -Fc elucen > "elucen-$(date +%F).dump"
-```
-
-Restore with `pg_restore -U elucen -d elucen --clean`. Copy dumps off the VM (for example to
-another R2 bucket). Redis holds only queues and rate-limit counters, so losing it is harmless.
+- **Database:** Neon keeps point-in-time history (restore from the dashboard; how far back
+  depends on the plan). For your own copies, run `pg_dump "$DATABASE_URL" -Fc > elucen.dump`
+  from any machine with the Postgres client. Use the *direct* (non-pooler) connection string
+  for dumps.
+- **Files:** R2 is durable storage. For a second copy, sync the bucket to another one with `rclone`.
+- **Redis** only holds queues and counters, so no backup is needed.
 
 ## Logs
 
@@ -96,10 +183,4 @@ docker compose -f infra/docker-compose.prod.yml --env-file infra/prod.env logs -
 ```
 
 The API and worker log one JSON line per event, with a `request_id` that matches the
-`X-Request-ID` response header.
-
-## Going further
-
-- Run Postgres on a managed service (it needs the `vector` extension), and point `DATABASE_URL` at it.
-- Scale the worker (`--scale worker=3`) for heavy ingestion; uploads are processed in parallel.
-- Put the VM behind Cloudflare. Caddy keeps working with "Full (strict)" TLS.
+`X-Request-ID` response header. Logs are rotated (3 × 10 MB per container).

@@ -78,7 +78,7 @@ services:
       <<: *app-env
       DATABASE_URL: postgresql+asyncpg://elucen:elucen@postgres:5432/elucen
       AUTH_JWKS_URL: http://web:3000/api/auth/jwks
-    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --timeout-graceful-shutdown 3"
     ports: ["8000:8000"]
     volumes:
       - ../apps/api/app:/repo/apps/api/app

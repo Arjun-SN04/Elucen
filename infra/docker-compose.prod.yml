@@ -1,8 +1,13 @@
 name: elucen-prod
 
-# Single-VM production deployment behind Caddy (HTTPS). See docs/DEPLOY.md.
-# Config comes from infra/prod.env (copy prod.env.example). Files are stored in
-# Cloudflare R2 (or any S3-compatible storage); Postgres and Redis run here.
+# Production on one small VM: only the app containers run here (Caddy for HTTPS, web, API,
+# worker). The data lives in managed cloud services, configured in infra/prod.env
+# (copy prod.env.example):
+#   DATABASE_URL  Postgres with pgvector (e.g. Neon)
+#   REDIS_URL     Redis (e.g. Redis Cloud or Upstash)
+#   S3_*          object storage (Cloudflare R2)
+#   SMTP_*        email (e.g. Resend)
+# See docs/DEPLOY.md.
 
 x-api: &api
   build:
@@ -12,13 +17,11 @@ x-api: &api
   env_file: prod.env
   environment:
     ENVIRONMENT: production
-    DATABASE_URL: postgresql+asyncpg://elucen:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in prod.env}@postgres:5432/elucen
-    REDIS_URL: redis://redis:6379/0
     AUTH_JWKS_URL: http://web:3000/api/auth/jwks
   restart: unless-stopped
-  depends_on:
-    postgres: { condition: service_healthy }
-    redis: { condition: service_healthy }
+  logging: &logging
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
 
 services:
   caddy:
@@ -32,40 +35,14 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     restart: unless-stopped
+    logging: *logging
     depends_on: [web, api]
 
-  postgres:
-    image: pgvector/pgvector:pg16
-    environment:
-      POSTGRES_USER: elucen
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in prod.env}
-      POSTGRES_DB: elucen
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U elucen -d elucen"]
-      interval: 5s
-      retries: 20
-    restart: unless-stopped
-
-  redis:
-    image: redis:7-alpine
-    command: redis-server --appendonly yes
-    volumes:
-      - redisdata:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      retries: 20
-    restart: unless-stopped
-
-  api:
+  # One-shot jobs: database migrations (API tables, then Better Auth's tables).
+  migrate:
     <<: *api
-    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2 --proxy-headers --forwarded-allow-ips='*'"
-
-  worker:
-    <<: *api
-    command: celery -A app.worker.celery_app worker --loglevel=INFO --concurrency=2
+    command: alembic upgrade head
+    restart: "no"
 
   web-migrate:
     build:
@@ -75,10 +52,21 @@ services:
     env_file: prod.env
     environment:
       ENVIRONMENT: production
-      DATABASE_URL: postgresql://elucen:${POSTGRES_PASSWORD}@postgres:5432/elucen
-    depends_on:
-      postgres: { condition: service_healthy }
     restart: "no"
+    logging: *logging
+
+  api:
+    <<: *api
+    # One process keeps memory low on a small VM; raise --workers on bigger machines.
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${API_WORKERS:-1} --proxy-headers --forwarded-allow-ips=* --timeout-graceful-shutdown 10
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    <<: *api
+    command: celery -A app.worker.celery_app worker --loglevel=INFO --concurrency=${WORKER_CONCURRENCY:-1} --without-gossip --without-mingle
+    depends_on:
+      migrate: { condition: service_completed_successfully }
 
   web:
     build:
@@ -92,14 +80,12 @@ services:
     env_file: prod.env
     environment:
       ENVIRONMENT: production
-      DATABASE_URL: postgresql://elucen:${POSTGRES_PASSWORD}@postgres:5432/elucen
+      NODE_OPTIONS: --max-old-space-size=${WEB_MAX_HEAP_MB:-384}
     restart: unless-stopped
+    logging: *logging
     depends_on:
-      postgres: { condition: service_healthy }
       web-migrate: { condition: service_completed_successfully }
 
 volumes:
-  pgdata:
-  redisdata:
   caddy_data:
   caddy_config:

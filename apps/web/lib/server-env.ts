@@ -68,7 +68,16 @@ export function enabledSocialProviders(env: ServerEnv = serverEnv()): SocialProv
   return providers;
 }
 
-/** The API uses SQLAlchemy's asyncpg URL; node-postgres needs the plain form. */
-export function nodePostgresUrl(url: string): string {
-  return url.replace(/^postgresql\+asyncpg:/, "postgresql:");
+/**
+ * One DATABASE_URL serves both apps. node-postgres needs the plain `postgresql://` scheme and
+ * libpq's `sslmode`; asyncpg-only parameters are dropped.
+ */
+export function nodePostgresUrl(raw: string): string {
+  const url = new URL(raw.replace(/^postgres(ql)?(\+asyncpg)?:/, "postgresql:"));
+  const ssl = url.searchParams.get("ssl");
+  if (ssl && !url.searchParams.has("sslmode")) {
+    url.searchParams.set("sslmode", ssl === "true" || ssl === "1" ? "require" : ssl);
+  }
+  for (const key of ["ssl", "prepared_statement_cache_size", "channel_binding"]) url.searchParams.delete(key);
+  return url.toString();
 }

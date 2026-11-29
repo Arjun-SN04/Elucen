@@ -16,7 +16,7 @@ The full product spec is in [docs/SPEC.md](docs/SPEC.md), technical decisions ar
 | `apps/web` | Next.js 15 app: UI and Better Auth (sign-in, sessions, JWT issuance) |
 | `apps/api` | FastAPI app and Celery worker: domain logic, authorization, ingestion, retrieval, answers |
 | `packages/api-client` | TypeScript client generated from the API's OpenAPI schema |
-| `infra/` | Docker Compose for development (Postgres + pgvector, Redis, MinIO, Mailpit, api, worker, web) and production (with Caddy), Dockerfiles |
+| `infra/` | Docker Compose for development (Postgres + pgvector, Redis, MinIO, Mailpit, api, worker, web) and production (Caddy, web, api, worker; data in cloud services), Dockerfiles |
 | `docs/` | Spec, decision log, RAG design note, deployment guide |
 
 ## Prerequisites
@@ -80,7 +80,7 @@ All configuration comes from environment variables. Every variable is documented
 
 ## Deploying
 
-[docs/DEPLOY.md](docs/DEPLOY.md) covers a single-VM deployment with HTTPS (Caddy), Cloudflare R2 for files and backups.
+[docs/DEPLOY.md](docs/DEPLOY.md) covers production. A small VM (2 GB) runs only the app containers behind Caddy (HTTPS). The data lives in managed cloud services: Neon (Postgres + pgvector), Redis Cloud or Upstash, Cloudflare R2 and Resend.
 
 ## How authentication works
 

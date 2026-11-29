@@ -40,7 +40,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             leeway_seconds=settings.auth_clock_leeway_seconds,
         )
         app.state.email_sender = SmtpEmailSender(settings)
-        redis = aioredis.from_url(settings.redis_url)
+        redis = aioredis.from_url(settings.redis_url, health_check_interval=30, socket_keepalive=True)
         app.state.redis = redis
         app.state.event_bus = RedisEventBus(redis)
         app.state.rate_limiter = RedisRateLimiter(redis)

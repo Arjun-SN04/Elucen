@@ -121,7 +121,7 @@ Short records of non-obvious choices: what, why, and what else was considered. N
 ### D29. PyMuPDF is AGPL-licensed
 - The spec chooses PyMuPDF. It is dual-licensed: AGPL, or commercial from Artifex. Running Elucen as a network service under the AGPL means offering its source to users. That's fine for this project, but a closed-source commercial deployment would need a licence or a different parser.
 
-### D30. Deployment: one origin behind Caddy
+### D30. Deployment: one origin behind Caddy (see D34 for the data services)
 - Caddy routes `/v1/*` to the API and everything else to the web app on one domain, with automatic HTTPS. There is no cross-origin API traffic in production, and SSE is streamed with `flush_interval -1`. The web image fixes `NEXT_PUBLIC_*` values and the CSP (which includes the storage origin) at build time, so they're build arguments. Better Auth's migrations run in a one-shot `web-migrate` service built from the build stage, because the slim runtime image has no CLI.
 
 ### D31. Provider errors are caught by their base class
@@ -141,3 +141,15 @@ Short records of non-obvious choices: what, why, and what else was considered. N
 - **Licence:** Animate UI is MIT plus a Commons Clause. It is free to use in an app, commercially too, but the components themselves can't be sold or redistributed on their own.
 - **Tests:** jsdom has no Web Animations API, so `vitest.setup.ts` stubs `Element.animate` and `getAnimations`.
 - **Watch out:** after `shadcn add`, run `npx @animate-ui/cli@latest animate all` again, and check for the `from "cn"` import bug (D14). Animate UI's `Fade`/`Slide` wrap children in a `div`, so links or buttons inside a grid need `block`/`w-full` to keep filling their cell.
+
+
+### D34. Production data lives in managed cloud services
+- **What:** The production Compose file runs only Caddy, web, API and worker, plus two one-shot migration jobs. Postgres (e.g. Neon), Redis (e.g. Redis Cloud or Upstash), files (R2) and email (Resend) are managed services configured in `infra/prod.env`. Local development still runs everything in Docker.
+- **Why:** The project owner wants a small VM that doesn't spend memory on databases. Managed services also handle backups and upgrades, and the VM can be replaced without losing data. The defaults (one API process, one worker process, a 384 MB web heap) fit a 2 GB VM.
+- **One URL for both apps:**
+  - `DATABASE_URL` can be pasted exactly as the provider gives it. The API (`app/db/url.py`) translates `sslmode` to asyncpg's `ssl` and drops libpq-only parameters such as `channel_binding`. The web app (`nodePostgresUrl`) does the reverse for node-postgres.
+  - Transaction-mode poolers (Neon `-pooler` hosts, Supabase port 6543, or `DATABASE_POOLED=true`) get asyncpg's statement cache turned off and unique prepared-statement names. This was verified against PgBouncer 1.26 in transaction mode: migrations, Better Auth's migrations and concurrent retrieval queries all worked.
+  - Engines recycle connections after 5 minutes, because cloud databases close idle ones.
+- **Redis:** `rediss://` URLs make Celery verify the TLS certificate. Connections use keep-alives and health checks. The Celery worker polls Redis continuously (tens of thousands of commands a day even when idle), so Upstash's free daily command allowance isn't enough; the docs recommend Redis Cloud's free tier or a paid Upstash plan.
+- **Settings:** empty values in `.env` now mean "use the default" (`env_ignore_empty`), so templates can list optional settings with blank values.
+- **Not verified:** real Neon, Redis Cloud and Upstash accounts (none available while building). PgBouncer stood in for Neon's pooler. TLS to Redis is covered by unit tests only.
