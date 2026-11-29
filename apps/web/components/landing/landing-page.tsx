@@ -14,6 +14,7 @@ import {
 import Link from "next/link";
 
 import { Logo } from "@/components/brand/logo";
+import { FaqAccordion } from "@/components/landing/faq-accordion";
 import { FeatureTabs } from "@/components/landing/feature-tabs";
 import { HeroDemo } from "@/components/landing/hero-demo";
 import { KnowledgeHub } from "@/components/landing/knowledge-hub";
@@ -222,19 +223,7 @@ export function LandingPage() {
             <Reveal>
               <h2 className="text-4xl font-bold tracking-[-0.03em]">Questions</h2>
             </Reveal>
-            <div className="divide-y border-y">
-              {FAQ.map(({ q, a }) => (
-                <details key={q} className="group py-5 [&_summary::-webkit-details-marker]:hidden">
-                  <summary className="flex cursor-pointer items-center justify-between gap-6 text-[17px] font-medium">
-                    {q}
-                    <span className="text-muted-foreground text-2xl leading-none transition-transform group-open:rotate-45" aria-hidden>
-                      +
-                    </span>
-                  </summary>
-                  <p className="text-muted-foreground mt-3 leading-relaxed">{a}</p>
-                </details>
-              ))}
-            </div>
+            <FaqAccordion items={FAQ} />
           </div>
         </section>
 
