@@ -189,3 +189,36 @@ def test_markers_after_the_full_stop_belong_to_the_previous_sentence() -> None:
     answer = "Bees make honey. [1] Wax comes from glands [2]. Both matter. [1][2]"
     assert _claims_citing(answer, 1) == "Bees make honey. Both matter."
     assert _claims_citing(answer, 2) == "Wax comes from glands . Both matter."
+
+
+def test_alternative_citation_markers_are_normalized() -> None:
+    from app.rag.prompting import normalize_markers
+
+    answer = "Page 7 mentions it 【1】. The stroma【2†L3-L5】 and \uff3b3\uff3d and 【1, 4】 but not 【x】."
+    assert (
+        normalize_markers(answer) == "Page 7 mentions it [1]. The stroma[2] and [3] and [1, 4] but not 【x】."
+    )
+    assert cited_markers(normalize_markers(answer)) == [1, 2, 3, 4]
+
+
+def test_refinement_prefers_distinctive_words_over_repeated_ones() -> None:
+    from app.rag.prompting import refine_citation
+
+    content = " ".join(
+        f"This is page {n} of the field guide. Marker00{n} appears only here. Plants make sugar."
+        for n in range(5, 8)
+    )
+    item = ContextItem(
+        marker=1,
+        source_id=S1,
+        source_title="Guide",
+        source_type=SourceType.pdf,
+        content=content,
+        token_count=60,
+        locator={"page": 5, "page_end": 7, "char_start": 0, "char_end": len(content)},
+        chunk_ids=[A],
+    )
+    starts = [0, 0, 0, 0, 0, content.index("This is page 6"), content.index("This is page 7")]  # pages 1-7
+    citation = refine_citation("Page 7 of the field guide mentions Marker007 [1].", item, starts)
+    assert citation["quote"] == "Marker007 appears only here."
+    assert citation["locator"]["page"] == 7

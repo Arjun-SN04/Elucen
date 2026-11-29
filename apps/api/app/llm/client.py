@@ -56,12 +56,22 @@ class ChatModel(Protocol):
 
 
 class LiteLLMChat:
-    def __init__(self, models: list[str], *, api_keys: dict[str, str], temperature: float = 0.2) -> None:
+    def __init__(
+        self,
+        models: list[str],
+        *,
+        api_keys: dict[str, str],
+        temperature: float = 0.2,
+        reasoning_effort: str | None = "low",
+    ) -> None:
         if not models:
             raise ValueError("At least one chat model is required.")
         self.models = models
         self._keys = api_keys
         self._temperature = temperature
+        # Reasoning models (e.g. gpt-oss) otherwise spend the whole token budget thinking and
+        # return empty answers. Providers that don't support it drop it (litellm.drop_params).
+        self._reasoning_effort = reasoning_effort
 
     def _kwargs(self, model: str, messages: list[ChatMessage], max_tokens: int) -> dict[str, Any]:
         kwargs: dict[str, Any] = {
@@ -71,6 +81,8 @@ class LiteLLMChat:
             "max_tokens": max_tokens,
             "timeout": 60,
         }
+        if self._reasoning_effort:
+            kwargs["reasoning_effort"] = self._reasoning_effort
         key = api_key_for(model, self._keys)
         if key:
             kwargs["api_key"] = key

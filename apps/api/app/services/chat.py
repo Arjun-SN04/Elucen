@@ -28,6 +28,7 @@ from app.rag.prompting import (
     answer_messages,
     citation_payload,
     condense_messages,
+    normalize_markers,
     resolve_precise_citations,
 )
 from app.rag.retrieval import ContextItem, RetrievalParams, retrieve
@@ -321,7 +322,7 @@ async def answer_stream(
         result = StreamResult()
         async for delta in ai.chat.stream(answer_messages(question, items, history), result):
             yield AnswerEvent("token", {"text": delta})
-        answer = result.text.strip()
+        answer = normalize_markers(result.text.strip())
         citations = resolve_precise_citations(answer, items, await _page_starts(sessionmaker, items))
         yield AnswerEvent("citations", {"citations": citations})
         usage.append(

@@ -28,12 +28,15 @@ def build_ai_services(settings: Settings) -> AIServices:
         else NoopReranker()
     )
     chat_models = configured_chat_models(settings)
+    effort = settings.llm_reasoning_effort or None
     return AIServices(
         embedder=LiteLLMEmbedder(
             settings.embedding_model, api_keys=keys, batch_size=settings.embedding_batch_size
         ),
-        chat=LiteLLMChat(chat_models, api_keys=keys),
+        chat=LiteLLMChat(chat_models, api_keys=keys, reasoning_effort=effort),
         # The fast model falls back to the main chain when it fails.
-        fast=LiteLLMChat([settings.fast_model, *chat_models], api_keys=keys, temperature=0.0),
+        fast=LiteLLMChat(
+            [settings.fast_model, *chat_models], api_keys=keys, temperature=0.0, reasoning_effort=effort
+        ),
         reranker=reranker,
     )

@@ -17,6 +17,12 @@ describe("linkCitations", () => {
     );
   });
 
+  it("accepts the markers some models use", () => {
+    expect(linkCitations("Page 7 \u30101\u3011 and \u30102\u2020L3-L5\u3011 and \uff3b3\uff3d")).toBe(
+      "Page 7 [1](#cite-1) and [2](#cite-2) and [3](#cite-3)",
+    );
+  });
+
   it("drops markers that don't match a citation", () => {
     expect(linkCitations("A [1] B [9] C [1, 9]", new Set([1]))).toBe(
       "A [1](#cite-1) B [9] C [1](#cite-1)",

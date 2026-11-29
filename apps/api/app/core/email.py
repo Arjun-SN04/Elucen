@@ -42,7 +42,9 @@ class SmtpEmailSender:
                 port=self._s.smtp_port,
                 username=self._s.smtp_user or None,
                 password=self._s.smtp_password or None,
-                start_tls=self._s.smtp_starttls,
+                # Port 465 is TLS from the first byte ("SMTPS"); 587 upgrades with STARTTLS.
+                use_tls=self._s.smtp_port == 465,
+                start_tls=self._s.smtp_starttls and self._s.smtp_port != 465,
                 timeout=10,
             )
         except (aiosmtplib.SMTPException, OSError) as exc:

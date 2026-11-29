@@ -153,3 +153,12 @@ Short records of non-obvious choices: what, why, and what else was considered. N
 - **Redis:** `rediss://` URLs make Celery verify the TLS certificate. Connections use keep-alives and health checks. The Celery worker polls Redis continuously (tens of thousands of commands a day even when idle), so Upstash's free daily command allowance isn't enough; the docs recommend Redis Cloud's free tier or a paid Upstash plan.
 - **Settings:** empty values in `.env` now mean "use the default" (`env_ignore_empty`), so templates can list optional settings with blank values.
 - **Not verified:** real Neon, Redis Cloud and Upstash accounts (none available while building). PgBouncer stood in for Neon's pooler. TLS to Redis is covered by unit tests only.
+
+### D35. Running on real models (Groq gpt-oss, Gemini)
+- **Fast model:** `groq/openai/gpt-oss-20b` is now the default. `llama-3.1-8b-instant` isn't available to every Groq account.
+- **Reasoning effort:** gpt-oss models are reasoning models. With a small `max_tokens` they spent the whole budget thinking and returned empty text (starter questions came back empty). `LLM_REASONING_EFFORT=low` is now passed on every call; providers that don't support it drop it.
+- **Citation markers:** gpt-oss writes citations as `【1】` or `【1†L3-L5】`. The API normalises these to `[1]` before resolving and saving citations, and the web app does the same while streaming. The prompt asks for plain `[1]` too.
+- **Citation narrowing:** words shared by many sentences of a passage ("page", the document's title) now count less, and words with digits count more. "Page 7 mentions Marker007" therefore points at the Marker007 sentence on page 7, not at "This is page 1 of the field guide".
+- **Free-plan limits:** Groq's free plan allows 8,000 tokens per minute for gpt-oss-120b. The local and production env files lower the passage budget (6 passages, 3,500 tokens), and the Gemini fallback answers when Groq is rate-limited. Multiple keys are not rotated: Groq's limits apply per organisation, and spreading load across accounts to get around them isn't something the app should do.
+- **Email:** port 465 (implicit TLS, as Gmail lists first) is supported by both apps alongside STARTTLS on 587.
+- **Verified with:** real keys locally. Ingestion, starter questions, answers with citations, "couldn't find" and the Phase 1 browser tests passed. Neon, Redis Cloud and Backblaze B2 were each checked directly.

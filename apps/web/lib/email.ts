@@ -10,8 +10,9 @@ function getTransporter(): Transporter {
     transporter = nodemailer.createTransport({
       host: env.SMTP_HOST,
       port: env.SMTP_PORT,
-      secure: false,
-      requireTLS: env.SMTP_STARTTLS,
+      // Port 465 is TLS from the first byte ("SMTPS"); 587 upgrades with STARTTLS.
+      secure: env.SMTP_PORT === 465,
+      requireTLS: env.SMTP_STARTTLS && env.SMTP_PORT !== 465,
       auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASSWORD } : undefined,
     });
   }

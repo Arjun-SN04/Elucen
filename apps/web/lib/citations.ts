@@ -8,9 +8,17 @@ const CODE = /(```[\s\S]*?```|`[^`\n]*`)/g;
 
 export const CITE_PREFIX = "#cite-";
 
+// Some models (gpt-oss) write 【1】 or 【1†L3-L5】, or use full-width brackets and commas.
+const ALT_MARKER = /[\u3010\uff3b]\s*(\d{1,3}(?:\s*[,\uff0c]\s*\d{1,3})*)\s*(?:\u2020[^\u3011\uff3d]*)?[\u3011\uff3d]/g;
+
+/** Rewrite alternative citation markers as [n] (the API does the same before saving). */
+export function normalizeMarkers(text: string): string {
+  return text.replace(ALT_MARKER, (_, group: string) => `[${group.split(/\s*[,\uff0c]\s*/).join(", ")}]`);
+}
+
 /** Replace citation markers with `[N](#cite-N)` links, leaving code untouched. */
 export function linkCitations(markdown: string, known?: ReadonlySet<number>): string {
-  return markdown
+  return normalizeMarkers(markdown)
     .split(CODE)
     .map((part, i) =>
       i % 2 === 1

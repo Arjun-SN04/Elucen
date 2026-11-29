@@ -77,8 +77,10 @@ class Settings(BaseSettings):
     chat_model_primary: str = "groq/openai/gpt-oss-120b"
     # Comma-separated, tried in order when the primary model fails.
     chat_model_fallbacks: str = "gemini/gemini-3.5-flash-lite"
-    fast_model: str = "groq/llama-3.1-8b-instant"
+    fast_model: str = "groq/openai/gpt-oss-20b"
     rerank_model: str = "cohere/rerank-v3.5"
+    # How much reasoning models think before answering: low | medium | high (empty = provider default).
+    llm_reasoning_effort: str = "low"
     # Deterministic fake embeddings and answers, for tests, CI and running without API keys.
     llm_fake: bool = False
 

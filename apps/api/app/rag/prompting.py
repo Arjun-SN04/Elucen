@@ -110,6 +110,19 @@ def parse_questions(text: str, *, limit: int = 3) -> list[str]:
     return questions[:limit]
 
 
+# Some models (gpt-oss) write citations as 【1】 or 【1†L3-L5】, or with full-width brackets
+# and commas (U+3010/U+3011, U+FF3B/U+FF3D, U+FF0C).
+_ALT_MARKER = re.compile(
+    "[\u3010\uff3b]\\s*(\\d{1,3}(?:\\s*[,\uff0c]\\s*\\d{1,3})*)\\s*(?:\u2020[^\u3011\uff3d]*)?[\u3011\uff3d]"
+)
+_LIST_SEPARATOR = re.compile("\\s*[,\uff0c]\\s*")
+
+
+def normalize_markers(answer: str) -> str:
+    """Rewrite alternative citation markers as [n]."""
+    return _ALT_MARKER.sub(lambda m: "[" + _LIST_SEPARATOR.sub(", ", m.group(1)) + "]", answer)
+
+
 def cited_markers(answer: str) -> list[int]:
     """Citation numbers in order of first appearance: "[2] ... [1, 2]" -> [2, 1]."""
     seen: list[int] = []
@@ -261,14 +274,25 @@ def refine_citation(answer: str, item: ContextItem, page_starts: list[int] | Non
     base = item.locator.get("char_start")
     if not claim_terms or not isinstance(base, int):
         return payload
+    sentences = [(start, end, _terms(item.content[start:end])) for start, end in _sentences(item.content)]
+    # Words that appear in many sentences of the passage ("page", the document's name) say
+    # little about which sentence is meant; rare words and words with digits (ids, numbers) say
+    # a lot. Weight each shared word accordingly.
+    frequency: dict[str, int] = {}
+    for _, _, terms in sentences:
+        for term in terms:
+            frequency[term] = frequency.get(term, 0) + 1
+
+    def weight(term: str) -> float:
+        return (2.0 if any(ch.isdigit() for ch in term) else 1.0) / frequency[term]
+
     best: tuple[float, int, int] = (0.0, 0, 0)
-    for start, end in _sentences(item.content):
-        terms = _terms(item.content[start:end])
-        if not terms:
+    for start, end, terms in sentences:
+        shared = claim_terms & terms
+        if not shared:
             continue
-        overlap = len(claim_terms & terms)
-        score = overlap / (len(claim_terms) ** 0.5 * len(terms) ** 0.5)
-        if overlap and score > best[0]:
+        score = sum(weight(t) for t in shared) / len(terms) ** 0.5
+        if score > best[0]:
             best = (score, start, end)
     if best[0] == 0.0:
         return payload
