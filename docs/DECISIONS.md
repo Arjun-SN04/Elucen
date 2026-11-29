@@ -71,3 +71,6 @@ Short records of non-obvious choices: what, why, and what else was considered. N
 
 ### D15. The Better Auth CLI is the `auth` npm package
 - `@better-auth/cli` is deprecated. The CLI now ships as `auth`, versioned with `better-auth`.
+
+### D16. MinIO images come from Chainguard
+- MinIO no longer publishes `minio/minio` or `minio/mc` on Docker Hub, so Compose uses `chainguard/minio` and `chainguard/minio-client`. These are MinIO built from its own source, so this isn't a switch to different software. The server runs as root because the image's non-root user can't write to a new named volume. That's fine for local development; production storage is decided at deploy time. `minio-init` retries until the server is up, since the image has no tool for a healthcheck.

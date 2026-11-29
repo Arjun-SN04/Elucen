@@ -35,7 +35,10 @@ services:
       retries: 20
 
   minio:
-    image: minio/minio:latest
+    # MinIO no longer publishes images to Docker Hub; Chainguard rebuilds them from MinIO's source.
+    image: chainguard/minio:latest-dev
+    # The image runs as uid 65532, which can't write to a fresh named volume (owned by root).
+    user: "0:0"
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-elucen}
@@ -43,20 +46,18 @@ services:
     ports: ["9000:9000", "9001:9001"]
     volumes:
       - miniodata:/data
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 3s
-      retries: 20
 
   minio-init:
-    image: minio/mc:latest
+    image: chainguard/minio-client:latest-dev
     depends_on:
-      minio: { condition: service_healthy }
+      minio: { condition: service_started }
     environment:
       MINIO_USER: ${S3_ACCESS_KEY_ID:-elucen}
       MINIO_PASSWORD: ${S3_SECRET_ACCESS_KEY:-elucen-secret}
       BUCKET: ${S3_BUCKET:-elucen}
-    entrypoint: ["/bin/sh", "-c", "mc alias set local http://minio:9000 \"$$MINIO_USER\" \"$$MINIO_PASSWORD\" && mc mb --ignore-existing \"local/$$BUCKET\""]
+      MC_CONFIG_DIR: /tmp/.mc
+    # Retries until MinIO accepts connections, then creates the bucket.
+    entrypoint: ["/bin/sh", "-c", "for i in $$(seq 1 30); do mc alias set local http://minio:9000 \"$$MINIO_USER\" \"$$MINIO_PASSWORD\" >/dev/null 2>&1 && mc ready local >/dev/null 2>&1 && break; sleep 1; done; mc mb --ignore-existing \"local/$$BUCKET\""]
     restart: "no"
 
   mailpit:
