@@ -1,7 +1,6 @@
 "use client";
 
-import { Highlight, HighlightItem } from "@animate-ui/react/primitives/effects/highlight";
-import { ArrowUpRight, Library, MessagesSquare } from "lucide-react";
+import { ArrowUpRight, Library } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -13,11 +12,13 @@ import { ScopePicker } from "@/components/chat/scope-picker";
 import { WebSearchToggle } from "@/components/chat/web-search-toggle";
 import { SourceIcon } from "@/components/sources/source-icon";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { useCurrentWorkspace } from "@/components/workspace/workspace-context";
 import { useCreateConversation } from "@/hooks/use-chat";
 import { useReadySources, useSuggestedQuestions } from "@/hooks/use-sources";
 import { useSession } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
+import { useChatModeStore } from "@/stores/chat-mode-store";
 import { useChatStore } from "@/stores/chat-store";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -30,46 +31,28 @@ function greeting(name: string | undefined): string {
   return first ? `${part}, ${first}` : part;
 }
 
-type Mode = "sources" | "general";
-
-/** Switch between answering from the workspace's sources and general chat. */
-function ModeSwitch({ mode, onChange, sourcesDisabled }: { mode: Mode; onChange: (mode: Mode) => void; sourcesDisabled: boolean }) {
-  const options: { value: Mode; label: string; icon: typeof Library; disabled?: boolean }[] = [
-    { value: "sources", label: "Your sources", icon: Library, disabled: sourcesDisabled },
-    { value: "general", label: "General chat", icon: MessagesSquare },
-  ];
+/** One switch: answer from the workspace's sources, or chat generally (off). */
+function SourcesToggle({
+  checked,
+  onChange,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  disabled: boolean;
+}) {
   return (
-    <div role="radiogroup" aria-label="Answer from" className="bg-muted/60 inline-flex rounded-full border p-1">
-      <Highlight
-        controlledItems
-        value={mode}
-        hover={false}
-        click={false}
-        className="bg-background rounded-full shadow-sm"
-        containerClassName="flex"
-        transition={{ type: "spring", stiffness: 320, damping: 30 }}
-      >
-        {options.map(({ value, label, icon: Icon, disabled }) => (
-          <HighlightItem key={value} value={value} asChild>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={mode === value}
-              disabled={disabled}
-              title={disabled ? "Add sources first" : undefined}
-              onClick={() => onChange(value)}
-              className={cn(
-                "relative flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
-                mode === value ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <Icon className="size-3.5" strokeWidth={1.75} aria-hidden />
-              {label}
-            </button>
-          </HighlightItem>
-        ))}
-      </Highlight>
-    </div>
+    <label
+      className={cn(
+        "bg-muted/50 inline-flex h-9 cursor-pointer items-center gap-2.5 rounded-full border py-1 pr-1.5 pl-3.5 text-[13px] font-medium transition-colors select-none",
+        disabled && "cursor-not-allowed opacity-50",
+      )}
+      title={disabled ? "Add sources first" : undefined}
+    >
+      <Library className={cn("size-3.5", checked ? "text-foreground" : "text-muted-foreground")} strokeWidth={1.75} aria-hidden />
+      <span className={checked ? "text-foreground" : "text-muted-foreground"}>Use your sources</span>
+      <Switch checked={checked} onCheckedChange={onChange} disabled={disabled} aria-label="Use your sources" />
+    </label>
   );
 }
 
@@ -80,7 +63,11 @@ export function NewChat() {
   const router = useRouter();
   const params = useSearchParams();
   const sourceParam = params.get("source");
-  const [scope, setScope] = useState<string[] | null>(sourceParam ? [sourceParam] : null);
+  // General chat by default; the last choice is remembered per workspace. "Ask about this"
+  // links (?source=) always open a sources chat.
+  const rememberSources = useChatModeStore((s) => s.useSources[workspace.id] ?? false);
+  const setRememberSources = useChatModeStore((s) => s.setUseSources);
+  const [scope, setScope] = useState<string[] | null>(sourceParam ? [sourceParam] : rememberSources ? null : []);
   const create = useCreateConversation(workspace.id);
   const setPending = useChatStore((s) => s.setPendingQuestion);
   const suggestions = useSuggestedQuestions(workspace.id);
@@ -130,10 +117,13 @@ export function NewChat() {
         className="mt-8 grid gap-3"
       >
         <div className="flex justify-center">
-          <ModeSwitch
-            mode={general ? "general" : "sources"}
-            sourcesDisabled={noSources}
-            onChange={(mode) => setScope(mode === "general" ? [] : null)}
+          <SourcesToggle
+            checked={!general}
+            disabled={noSources}
+            onChange={(on) => {
+              setScope(on ? null : []);
+              setRememberSources(workspace.id, on);
+            }}
           />
         </div>
         <Composer

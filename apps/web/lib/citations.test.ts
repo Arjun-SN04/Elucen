@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { citationNumber, citedMarkers, linkCitations, tidyDashes } from "./citations";
+import { citationNumber, citedMarkers, linkCitations, normalizeMath, tidyDashes } from "./citations";
 import { asLocator, formatBytes, formatTimestamp, locationLabel } from "./locator";
+
+describe("normalizeMath", () => {
+  it("turns LaTeX delimiters into remark-math dollars, outside code only", () => {
+    expect(normalizeMath("Solve \\(3x + 7 = 22\\) now")).toBe("Solve $$3x + 7 = 22$$ now");
+    expect(normalizeMath("Then \\[ x = 5 \\] done")).toBe("Then \n$$\nx = 5\n$$\n done");
+    expect(normalizeMath("`\\(raw\\)` and \\(y\\)")).toBe("`\\(raw\\)` and $$y$$");
+    expect(normalizeMath("It costs $5 and $10.")).toBe("It costs $5 and $10.");
+  });
+});
 
 describe("linkCitations", () => {
   it("turns markers into citation links", () => {

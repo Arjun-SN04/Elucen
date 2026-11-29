@@ -3,10 +3,13 @@
 import type { Citation } from "@elucen/api-client";
 import { memo, useMemo } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
+import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import "katex/dist/katex.min.css";
 
 import { CitationPill } from "@/components/chat/citation-pill";
-import { citationNumber, linkCitations } from "@/lib/citations";
+import { citationNumber, linkCitations, normalizeMath } from "@/lib/citations";
 
 /**
  * Renders an answer's Markdown with citation markers as pills. Raw HTML in the answer is not
@@ -20,7 +23,7 @@ export const AnswerMarkdown = memo(function AnswerMarkdown({
   citations: Citation[];
 }) {
   const byMarker = useMemo(() => new Map(citations.map((c) => [c.marker, c])), [citations]);
-  const markdown = useMemo(() => linkCitations(text, new Set(byMarker.keys())), [text, byMarker]);
+  const markdown = useMemo(() => linkCitations(normalizeMath(text), new Set(byMarker.keys())), [text, byMarker]);
 
   const components = useMemo<Components>(
     () => ({
@@ -64,7 +67,11 @@ export const AnswerMarkdown = memo(function AnswerMarkdown({
 
   return (
     <div className="text-sm break-words">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm, [remarkMath, { singleDollarTextMath: false }]]}
+        rehypePlugins={[[rehypeKatex, { throwOnError: false, strict: "ignore" }]]}
+        components={components}
+      >
         {markdown}
       </ReactMarkdown>
     </div>

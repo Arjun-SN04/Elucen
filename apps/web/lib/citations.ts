@@ -49,6 +49,27 @@ export function citationNumber(href: string | undefined): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+const DISPLAY_MATH = /\\\[([\s\S]+?)\\\]/g;
+const INLINE_MATH = /\\\(([\s\S]+?)\\\)/g;
+
+/**
+ * Models write LaTeX as \( ... \) and \[ ... \]. remark-math only understands dollars, and
+ * single dollars are left off (so "$5 and $10" stays text): inline maths becomes $$...$$ within
+ * the line, and display maths goes on its own lines. Code is left untouched.
+ */
+export function normalizeMath(markdown: string): string {
+  return markdown
+    .split(CODE)
+    .map((part, i) =>
+      i % 2 === 1
+        ? part
+        : part
+            .replace(DISPLAY_MATH, (_, math: string) => `\n$$\n${math.trim()}\n$$\n`)
+            .replace(INLINE_MATH, (_, math: string) => `$$${math.trim()}$$`),
+    )
+    .join("");
+}
+
 /** Markers in order of first appearance. */
 export function citedMarkers(text: string): number[] {
   const seen: number[] = [];
