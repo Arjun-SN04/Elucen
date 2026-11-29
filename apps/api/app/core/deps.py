@@ -1,0 +1,90 @@
+"""FastAPI dependencies: DB session, current user and workspace-scoped access.
+
+Tenant isolation: every workspace-scoped route depends on `require_role(...)`,
+which resolves the caller's membership for the `{workspace_id}` path parameter.
+Non-members get 404 (not 403) so workspace ids don't leak.
+"""
+
+import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
+from dataclasses import dataclass
+from typing import Annotated
+
+from fastapi import Depends, Path, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import Settings
+from app.core.email import EmailSender
+from app.core.errors import Forbidden, NotAuthenticated, NotFound
+from app.core.security import AuthUser, JWKSVerifier
+from app.db.models import Role, Workspace
+from app.services.workspaces import get_membership
+
+_bearer = HTTPBearer(auto_error=False, description="Better Auth JWT")
+
+
+async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
+    async with request.app.state.sessionmaker() as session:
+        yield session
+
+
+def get_verifier(request: Request) -> JWKSVerifier:
+    verifier: JWKSVerifier = request.app.state.jwks_verifier
+    return verifier
+
+
+def get_app_settings(request: Request) -> Settings:
+    settings: Settings = request.app.state.settings
+    return settings
+
+
+def get_email_sender(request: Request) -> EmailSender:
+    sender: EmailSender = request.app.state.email_sender
+    return sender
+
+
+SessionDep = Annotated[AsyncSession, Depends(get_session)]
+SettingsDep = Annotated[Settings, Depends(get_app_settings)]
+EmailSenderDep = Annotated[EmailSender, Depends(get_email_sender)]
+
+
+async def current_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    verifier: Annotated[JWKSVerifier, Depends(get_verifier)],
+) -> AuthUser:
+    if credentials is None or credentials.scheme.lower() != "bearer" or not credentials.credentials:
+        raise NotAuthenticated("Missing bearer token.")
+    return await verifier.verify(credentials.credentials)
+
+
+CurrentUser = Annotated[AuthUser, Depends(current_user)]
+
+
+@dataclass(frozen=True)
+class WorkspaceContext:
+    user: AuthUser
+    workspace: Workspace
+    role: Role
+
+
+def require_role(minimum: Role) -> Callable[..., Awaitable[WorkspaceContext]]:
+    async def dependency(
+        workspace_id: Annotated[uuid.UUID, Path()],
+        user: CurrentUser,
+        session: SessionDep,
+    ) -> WorkspaceContext:
+        membership = await get_membership(session, workspace_id, user.id)
+        if membership is None:
+            raise NotFound("Workspace not found.")
+        if not membership.role.at_least(minimum):
+            raise Forbidden(f"This action requires the {minimum.value} role or higher.")
+        return WorkspaceContext(user=user, workspace=membership.workspace, role=membership.role)
+
+    return dependency
+
+
+ViewerCtx = Annotated[WorkspaceContext, Depends(require_role(Role.viewer))]
+EditorCtx = Annotated[WorkspaceContext, Depends(require_role(Role.editor))]
+AdminCtx = Annotated[WorkspaceContext, Depends(require_role(Role.admin))]
+OwnerCtx = Annotated[WorkspaceContext, Depends(require_role(Role.owner))]
