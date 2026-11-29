@@ -129,3 +129,15 @@ Short records of non-obvious choices: what, why, and what else was considered. N
 
 ### D32. MinIO CORS and the browser
 - Local MinIO allows cross-origin requests by default, so presigned PUT/GET work from `localhost:3000`. R2 needs a bucket CORS policy, documented in `docs/DEPLOY.md`.
+
+## UI refresh
+
+### D33. Animate UI for motion; Lucide icons for workspaces
+- **What:** [Animate UI](https://animate-ui.com) (`@animate-ui/react` and `motion`) adds motion to the UI, at the project owner's request.
+  - Its CLI (`npx @animate-ui/cli animate all`) switched the Radix imports of the shadcn components (dialog, alert dialog, sheet, dropdown menu, popover, hover card, tooltip, select, tabs, checkbox, progress) to Animate UI's animated primitives, and removed the CSS animation classes Motion replaces. The components' API and styling are unchanged.
+  - Effects used: chat messages slide in, the "searching/writing" status shimmers, cards and suggested questions fade in one after another, progress percentages slide, the copy button animates, and the theme switch wipes across the page.
+  - Styling stays Tailwind CSS v4.
+- **Icons:** workspace icons are now chosen from a set of Lucide icons (stored by name) instead of typed emoji. Older emoji values fall back to the workspace's initial.
+- **Licence:** Animate UI is MIT plus a Commons Clause. It is free to use in an app, commercially too, but the components themselves can't be sold or redistributed on their own.
+- **Tests:** jsdom has no Web Animations API, so `vitest.setup.ts` stubs `Element.animate` and `getAnimations`.
+- **Watch out:** after `shadcn add`, run `npx @animate-ui/cli@latest animate all` again, and check for the `from "cn"` import bug (D14). Animate UI's `Fade`/`Slide` wrap children in a `div`, so links or buttons inside a grid need `block`/`w-full` to keep filling their cell.

@@ -1,9 +1,10 @@
 "use client";
 
 import type { Citation } from "@elucen/api-client";
-import { Check, Copy, Loader2, RefreshCw, ThumbsDown, ThumbsUp } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
+import { CopyButton, CopyButtonIcon } from "@animate-ui/react/primitives/buttons/copy";
+import { Slide } from "@animate-ui/react/primitives/effects/slide";
+import { ShimmeringText } from "@animate-ui/react/primitives/texts/shimmering";
+import { Check, Copy, RefreshCw, Sparkles, ThumbsDown, ThumbsUp } from "lucide-react";
 
 import { AnswerMarkdown } from "@/components/chat/answer-markdown";
 import { openCitation } from "@/components/chat/citation-pill";
@@ -15,11 +16,11 @@ import { cn } from "@/lib/utils";
 
 export function UserMessage({ content }: { content: string }) {
   return (
-    <div className="flex justify-end" data-testid="user-message">
-      <div className="bg-muted max-w-[85%] rounded-2xl rounded-br-sm px-4 py-2.5 text-sm whitespace-pre-wrap">
+    <Slide direction="up" offset={10} className="flex justify-end" data-testid="user-message">
+      <div className="from-primary to-primary/85 text-primary-foreground max-w-[85%] rounded-2xl rounded-br-sm bg-linear-to-br px-4 py-2.5 text-sm whitespace-pre-wrap shadow-sm">
         {content}
       </div>
-    </div>
+    </Slide>
   );
 }
 
@@ -97,33 +98,44 @@ export function AssistantMessage({
   onFeedback?: (value: "up" | "down" | null) => void;
   onRegenerate?: () => void;
 }) {
-  const [copied, setCopied] = useState(false);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(content);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      toast.error("Couldn't copy to the clipboard.");
-    }
-  }
-
   return (
-    <div className="group grid gap-1" data-testid="assistant-message" aria-busy={streaming ?? false}>
+    <Slide
+      direction="up"
+      offset={10}
+      className="group flex gap-3"
+      data-testid="assistant-message"
+      aria-busy={streaming ?? false}
+    >
+      <div
+        className="from-primary/15 to-primary/5 text-primary mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-linear-to-br ring-1 ring-primary/15"
+        aria-hidden
+      >
+        <Sparkles className={cn("size-3.5", streaming && "animate-pulse")} />
+      </div>
+      <div className="grid min-w-0 flex-1 gap-1">
       {content ? (
         <AnswerMarkdown text={content} citations={citations} />
       ) : (
-        <p className="text-muted-foreground flex items-center gap-2 text-sm">
-          <Loader2 className="size-4 animate-spin" aria-hidden /> {status ?? "Thinking…"}
+        <p className="pt-1 text-sm">
+          <ShimmeringText text={status ?? "Thinking…"} duration={1.4} />
         </p>
       )}
       {!streaming && <CitedSources citations={citations} />}
       {!streaming && (onFeedback || onRegenerate) && (
         <div className="mt-1 flex gap-0.5 opacity-70 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-          <IconAction label={copied ? "Copied" : "Copy answer"} onClick={() => void copy()}>
-            {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-          </IconAction>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <CopyButton
+                content={content}
+                delay={1500}
+                aria-label="Copy answer"
+                className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring inline-grid size-7 place-items-center rounded-md focus-visible:ring-2 focus-visible:outline-none"
+              >
+                <CopyButtonIcon icon={<Copy className="size-3.5" />} copiedIcon={<Check className="size-3.5" />} />
+              </CopyButton>
+            </TooltipTrigger>
+            <TooltipContent>Copy answer</TooltipContent>
+          </Tooltip>
           {onFeedback && (
             <>
               <IconAction label="Good answer" active={feedback === "up"} onClick={() => onFeedback(feedback === "up" ? null : "up")}>
@@ -145,6 +157,7 @@ export function AssistantMessage({
           )}
         </div>
       )}
-    </div>
+      </div>
+    </Slide>
   );
 }

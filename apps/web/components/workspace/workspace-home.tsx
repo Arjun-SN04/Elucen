@@ -1,5 +1,6 @@
 "use client";
 
+import { Fade, Fades } from "@animate-ui/react/primitives/effects/fade";
 import { ArrowRight, Library, MessageSquare, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 
@@ -32,9 +33,10 @@ export function WorkspaceHome() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
+        <Fades holdDelay={90}>
         <Link
           href={`/w/${workspace.id}/chat`}
-          className="group hover:bg-muted/40 focus-visible:ring-ring rounded-xl border p-5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          className="group hover:border-primary/30 hover:shadow-primary/5 focus-visible:ring-ring block h-full rounded-xl border p-5 transition-all hover:-translate-y-0.5 hover:shadow-lg focus-visible:ring-2 focus-visible:outline-none"
         >
           <MessageSquare className="text-primary mb-3 size-5" aria-hidden />
           <p className="flex items-center gap-1 font-medium">
@@ -48,7 +50,7 @@ export function WorkspaceHome() {
         </Link>
         <Link
           href={`/w/${workspace.id}/sources`}
-          className="group hover:bg-muted/40 focus-visible:ring-ring rounded-xl border p-5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          className="group hover:border-primary/30 hover:shadow-primary/5 focus-visible:ring-ring block h-full rounded-xl border p-5 transition-all hover:-translate-y-0.5 hover:shadow-lg focus-visible:ring-2 focus-visible:outline-none"
         >
           <Library className="text-primary mb-3 size-5" aria-hidden />
           <p className="flex items-center gap-1 font-medium">
@@ -59,8 +61,10 @@ export function WorkspaceHome() {
             {canAdd ? "Upload PDFs and documents, or add web pages and YouTube videos." : "Browse what this workspace knows."}
           </p>
         </Link>
+        </Fades>
       </div>
 
+      <Fade delay={200}>
       <Card>
         <CardHeader className="flex flex-row items-start justify-between gap-4">
           <div className="grid gap-1">
@@ -98,6 +102,7 @@ export function WorkspaceHome() {
           )}
         </CardContent>
       </Card>
+      </Fade>
     </div>
   );
 }

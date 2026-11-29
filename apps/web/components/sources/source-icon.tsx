@@ -1,4 +1,5 @@
-import { CirclePlay, FileText, FileType2, Globe, Hash, type LucideIcon } from "lucide-react";
+import { SlidingNumber } from "@animate-ui/react/primitives/texts/sliding-number";
+import { CircleAlert, CircleCheck, CirclePlay, FileText, FileType2, Globe, Hash, type LucideIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -27,15 +28,15 @@ export function SourceIcon({ type, className }: { type: string; className?: stri
 export function SourceStatus({ source }: { source: Pick<Source, "status" | "progress" | "error"> }) {
   if (source.status === "ready") {
     return (
-      <Badge variant="secondary" className="font-normal">
-        Ready
+      <Badge variant="secondary" className="gap-1 border-emerald-500/20 bg-emerald-500/10 font-normal text-emerald-700 dark:text-emerald-400">
+        <CircleCheck className="size-3" aria-hidden /> Ready
       </Badge>
     );
   }
   if (source.status === "failed") {
     return (
-      <Badge variant="destructive" className="font-normal" title={source.error ?? undefined}>
-        Failed
+      <Badge variant="destructive" className="gap-1 font-normal" title={source.error ?? undefined}>
+        <CircleAlert className="size-3" aria-hidden /> Failed
       </Badge>
     );
   }
@@ -43,8 +44,14 @@ export function SourceStatus({ source }: { source: Pick<Source, "status" | "prog
   return (
     <div className="flex min-w-32 items-center gap-2" role="status" aria-label={label}>
       <Progress value={source.status === "pending" ? 2 : source.progress} className="h-1.5 w-20" />
-      <span className="text-muted-foreground text-xs tabular-nums">
-        {source.status === "pending" ? "Queued" : `${source.progress}%`}
+      <span className="text-muted-foreground inline-flex text-xs tabular-nums">
+        {source.status === "pending" ? (
+          "Queued"
+        ) : (
+          <>
+            <SlidingNumber number={source.progress} />%
+          </>
+        )}
       </span>
     </div>
   );

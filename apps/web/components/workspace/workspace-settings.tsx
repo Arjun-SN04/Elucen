@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { IconPicker } from "@/components/workspace/icon-picker";
 import { useCurrentWorkspace } from "@/components/workspace/workspace-context";
 import { useDeleteWorkspace, useMe, useRemoveMember, useUpdateWorkspace } from "@/hooks/use-workspaces";
 import { ApiError } from "@/lib/api";
@@ -80,15 +81,20 @@ function GeneralSettings({ disabled }: { disabled: boolean }) {
               <FieldError errors={[errors.name]} />
             </Field>
             <Field data-invalid={!!errors.icon}>
-              <FieldLabel htmlFor="ws-icon">Icon</FieldLabel>
-              <Input
-                id="ws-icon"
-                disabled={disabled}
-                placeholder="An emoji, e.g. ✈️"
-                className="max-w-40"
-                {...form.register("icon")}
+              <FieldLabel>Icon</FieldLabel>
+              <Controller
+                control={form.control}
+                name="icon"
+                render={({ field }) => (
+                  <IconPicker
+                    value={field.value ?? ""}
+                    onChange={(next) => field.onChange(next)}
+                    initial={(form.watch("name") || workspace.name).slice(0, 1).toUpperCase()}
+                    disabled={disabled}
+                  />
+                )}
               />
-              <FieldDescription>Leave empty to use the first letter of the name.</FieldDescription>
+              <FieldDescription>Shown in the sidebar and the workspace switcher.</FieldDescription>
             </Field>
             <FieldError errors={[errors.root]} />
           </FieldGroup>

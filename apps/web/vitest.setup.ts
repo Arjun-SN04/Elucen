@@ -25,3 +25,30 @@ window.matchMedia ??= ((query: string) => ({
   removeListener: () => {},
   dispatchEvent: () => false,
 })) as unknown as typeof window.matchMedia;
+
+// jsdom has no Web Animations API, which Motion (Animate UI) uses. Animations finish instantly.
+if (typeof Element !== "undefined" && !Element.prototype.animate) {
+  Element.prototype.animate = function animate() {
+    const animation = {
+      finished: Promise.resolve(),
+      ready: Promise.resolve(),
+      onfinish: null,
+      oncancel: null,
+      currentTime: 0,
+      playState: "finished",
+      cancel() {},
+      finish() {},
+      pause() {},
+      play() {},
+      reverse() {},
+      commitStyles() {},
+      persist() {},
+      addEventListener() {},
+      removeEventListener() {},
+      updatePlaybackRate() {},
+    };
+    return animation as unknown as Animation;
+  };
+}
+Element.prototype.getAnimations ??= () => [];
+document.getAnimations ??= () => [];

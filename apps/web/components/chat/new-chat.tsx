@@ -1,5 +1,7 @@
 "use client";
 
+import { Fade, Fades } from "@animate-ui/react/primitives/effects/fade";
+import { GradientText } from "@animate-ui/react/primitives/texts/gradient";
 import { Sparkles, UploadCloud } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -42,13 +44,17 @@ export function NewChat() {
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-8 p-6">
-      <div className="text-center">
-        <Sparkles className="text-primary mx-auto mb-3 size-8" aria-hidden />
-        <h1 className="text-2xl font-semibold tracking-tight">Ask your sources</h1>
+      <Fade className="text-center">
+        <div className="from-primary/20 to-primary/5 ring-primary/15 mx-auto mb-4 grid size-12 place-items-center rounded-2xl bg-linear-to-br ring-1">
+          <Sparkles className="text-primary size-6" aria-hidden />
+        </div>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          Ask your <GradientText text="sources" />
+        </h1>
         <p className="text-muted-foreground mt-2 text-sm">
           Answers come only from your workspace&apos;s sources, with citations you can check.
         </p>
-      </div>
+      </Fade>
 
       {noSources ? (
         <div className="grid place-items-center gap-3 rounded-xl border border-dashed p-8 text-center">
@@ -79,18 +85,20 @@ export function NewChat() {
                   Suggested questions
                 </h2>
                 <div className="grid gap-2 sm:grid-cols-2">
+                  <Fades holdDelay={70}>
                   {questions.map((q) => (
                     <button
                       key={`${q.source_id}-${q.question}`}
                       type="button"
                       onClick={() => void start(q.question)}
                       disabled={create.isPending}
-                      className="hover:bg-muted/60 focus-visible:ring-ring rounded-lg border p-3 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                      className="hover:border-primary/30 hover:bg-primary/5 focus-visible:ring-ring h-full w-full rounded-lg border p-3 text-left text-sm transition-all hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:outline-none"
                     >
                       <span className="line-clamp-2">{q.question}</span>
                       <span className="text-muted-foreground mt-1 block truncate text-xs">{q.source_title}</span>
                     </button>
                   ))}
+                  </Fades>
                 </div>
               </section>
             )

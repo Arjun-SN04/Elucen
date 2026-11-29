@@ -19,14 +19,16 @@ import { useCurrentWorkspace } from "@/components/workspace/workspace-context";
 import { useWorkspaces } from "@/hooks/use-workspaces";
 import type { Schemas } from "@/lib/api";
 import { ROLE_LABELS } from "@/lib/roles";
+import { workspaceIcon } from "@/lib/workspace-icons";
 
 export function WorkspaceIcon({ workspace, className }: { workspace: Pick<Schemas["WorkspaceOut"], "name" | "icon">; className?: string }) {
+  const Icon = workspaceIcon(workspace.icon);
   return (
     <span
-      className={`bg-primary text-primary-foreground flex shrink-0 items-center justify-center rounded-md text-xs font-semibold ${className ?? "size-7"}`}
+      className={`from-primary to-primary/75 text-primary-foreground flex shrink-0 items-center justify-center rounded-md bg-linear-to-br text-xs font-semibold shadow-sm ${className ?? "size-7"}`}
       aria-hidden
     >
-      {workspace.icon || workspace.name.slice(0, 1).toUpperCase()}
+      {Icon ? <Icon className="size-[55%]" /> : workspace.name.slice(0, 1).toUpperCase()}
     </span>
   );
 }
