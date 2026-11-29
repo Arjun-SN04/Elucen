@@ -12,7 +12,7 @@ from html import escape
 from typing import Any
 
 from app.llm.client import ChatMessage
-from app.llm.prompts import ANSWER, ANSWER_WEB, CONDENSE, SUGGEST, load_prompt
+from app.llm.prompts import ANSWER, ANSWER_WEB, CONDENSE, FOLLOWUP, SUGGEST, load_prompt
 from app.rag.retrieval import ContextItem
 from app.rag.web_search import WebResult
 
@@ -20,7 +20,7 @@ QUOTE_CHARS = 280
 HISTORY_MESSAGES = 6
 HISTORY_CHARS = 1500
 
-_DELIMITER = re.compile(r"<\s*/?\s*(sources?|question)\b", re.IGNORECASE)
+_DELIMITER = re.compile(r"<\s*/?\s*(sources?|question|answer)\b", re.IGNORECASE)
 _MARKER = re.compile(r"\[(\d{1,3}(?:\s*,\s*\d{1,3})*)\]")
 
 
@@ -155,6 +155,17 @@ def suggest_messages(title: str, excerpt: str) -> list[ChatMessage]:
     return [
         ChatMessage("system", load_prompt(SUGGEST)),
         ChatMessage("user", f'Document: "{title}"\n\n<excerpt>\n{_neutralise(excerpt)}\n</excerpt>'),
+    ]
+
+
+def followup_messages(question: str, answer: str) -> list[ChatMessage]:
+    clean = _MARKER.sub("", answer).strip()[:2000]
+    return [
+        ChatMessage("system", load_prompt(FOLLOWUP)),
+        ChatMessage(
+            "user",
+            f"<question>\n{_neutralise(question[:600])}\n</question>\n\n<answer>\n{_neutralise(clean)}\n</answer>",
+        ),
     ]
 
 

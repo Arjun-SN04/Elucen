@@ -51,7 +51,8 @@ async def _ask(
     )
     assert resp.status_code == 200, resp.text
     assert resp.headers["content-type"].startswith("text/event-stream")
-    return parse_sse(resp.text)
+    # Progress `status` events are checked in their own test.
+    return [e for e in parse_sse(resp.text) if e[0] != "status"]
 
 
 async def test_answer_streams_with_citations_to_the_right_page(
@@ -64,7 +65,7 @@ async def test_answer_streams_with_citations_to_the_right_page(
     events = await _ask(client, tokens, wid, conversation["id"], "Which page mentions Marker007?")
     names = [name for name, _ in events]
     assert names[0] == "retrieval"
-    assert names[-2:] == ["citations", "done"]
+    assert names[-3:] == ["citations", "suggestions", "done"]
     assert "token" in names
 
     retrieval = events[0][1]
@@ -344,3 +345,42 @@ async def test_deleted_sources_stop_feeding_answers(
     conversation = await _new_conversation(client, tokens, wid)
     events = await _ask(client, tokens, wid, conversation["id"], "Which page mentions Marker007?")
     assert all(c["source_id"] != ready_workspace["pdf"] for c in dict(events)["retrieval"]["candidates"])
+
+
+async def test_progress_events_suggestions_and_search(
+    client: httpx.AsyncClient, tokens: TokenFactory, ready_workspace: dict[str, Any]
+) -> None:
+    wid = ready_workspace["wid"]
+    conversation = await _new_conversation(client, tokens, wid)
+    resp = await client.post(
+        f"/workspaces/{wid}/conversations/{conversation['id']}/messages",
+        json={"content": "Which page mentions Marker007?"},
+        headers=tokens.headers(ALICE),
+    )
+    events = parse_sse(resp.text)
+    stages = [data["stage"] for name, data in events if name == "status"]
+    assert stages == ["searching", "writing"]
+    suggestions = dict(events)["suggestions"]["questions"]
+    assert len(suggestions) == 3
+
+    # Suggestions are saved with the answer.
+    detail = (
+        await client.get(
+            f"/workspaces/{wid}/conversations/{conversation['id']}", headers=tokens.headers(ALICE)
+        )
+    ).json()
+    assert detail["messages"][-1]["suggestions"] == suggestions
+
+    # Search matches message text and titles, case-insensitively; % and _ are literal.
+    other = await _new_conversation(client, tokens, wid, title="Budget notes")
+    h = tokens.headers(ALICE)
+    by_text = (
+        await client.get(f"/workspaces/{wid}/conversations", params={"q": "marker007"}, headers=h)
+    ).json()
+    assert [c["id"] for c in by_text["items"]] == [conversation["id"]]
+    by_title = (
+        await client.get(f"/workspaces/{wid}/conversations", params={"q": "BUDGET"}, headers=h)
+    ).json()
+    assert [c["id"] for c in by_title["items"]] == [other["id"]]
+    literal = (await client.get(f"/workspaces/{wid}/conversations", params={"q": "%"}, headers=h)).json()
+    assert literal["items"] == []

@@ -197,6 +197,12 @@ class FakeChat:
         system = "\n".join(m.content for m in messages if m.role == "system")
         if "standalone question" in system:
             return messages[-1].content.rsplit("Follow-up question:", 1)[-1].strip()
+        if "follow-up questions" in system:
+            return (
+                "What else do the sources say about this?\n"
+                "Where is this discussed in more detail?\n"
+                "Are there any exceptions?"
+            )
         if "starter questions" in system:
             return "What is this source about?\nWhat are the key points?\nWhat conclusions does it reach?"
         question = messages[-1].content

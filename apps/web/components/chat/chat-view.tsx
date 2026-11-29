@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, RefreshCw } from "lucide-react";
+import { AlertCircle, Download, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
@@ -13,11 +13,13 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentWorkspace } from "@/components/workspace/workspace-context";
 import {
+  pendingStatusText,
   useAnswerStream,
   useConversation,
   useMessageFeedback,
   useUpdateConversation,
 } from "@/hooks/use-chat";
+import { conversationMarkdown, downloadText, safeFilename } from "@/lib/export-conversation";
 import { ApiError } from "@/lib/api";
 import { useChatStore } from "@/stores/chat-store";
 
@@ -81,7 +83,19 @@ export function ChatView({ conversationId }: { conversationId: string }) {
   const lastAssistant = [...visible].reverse().find((m) => m.role === "assistant");
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      {visible.length > 0 && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-muted-foreground absolute top-2 right-3 z-10 h-7 gap-1.5 text-xs"
+          disabled={busy}
+          onClick={() => downloadText(safeFilename(data.title), conversationMarkdown(data.title, visible))}
+          title="Download this conversation as a Markdown file"
+        >
+          <Download className="size-3.5" aria-hidden /> Export
+        </Button>
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto grid w-full max-w-3xl gap-6 px-4 pt-12 pb-6 md:px-6 md:pt-8" aria-live="polite">
           {visible.length === 0 && !pending && (
@@ -100,6 +114,8 @@ export function ChatView({ conversationId }: { conversationId: string }) {
                   feedback.mutate({ messageId: m.id, feedback: value }, { onError: (error) => toast.error(error.message) })
                 }
                 onRegenerate={!busy && m.id === lastAssistant?.id ? () => void regenerate(web.enabled) : undefined}
+                suggestions={m.id === lastAssistant?.id && !pending ? m.suggestions : undefined}
+                onAsk={busy ? undefined : (q) => void send(q, web.enabled)}
               />
             ),
           )}
@@ -126,13 +142,9 @@ export function ChatView({ conversationId }: { conversationId: string }) {
                   content={pending.text}
                   citations={pending.citations ?? pending.candidates}
                   streaming={pending.status !== "done"}
-                  status={
-                    pending.status === "searching"
-                      ? pending.webSearch
-                        ? "Searching your sources and the web…"
-                        : "Searching your sources…"
-                      : "Writing…"
-                  }
+                  status={pendingStatusText(pending)}
+                  suggestions={pending.status === "done" ? pending.suggestions : undefined}
+                  onAsk={pending.status === "done" ? (q) => void send(q, web.enabled) : undefined}
                 />
               )}
             </>

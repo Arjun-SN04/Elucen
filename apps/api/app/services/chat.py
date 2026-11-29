@@ -16,7 +16,7 @@ from datetime import datetime
 from typing import Any
 
 import structlog
-from sqlalchemy import delete, select
+from sqlalchemy import delete, exists, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import AppError, NotFound
@@ -40,7 +40,9 @@ from app.rag.prompting import (
     answer_messages,
     citation_payload,
     condense_messages,
+    followup_messages,
     normalize_markers,
+    parse_questions,
     resolve_all_citations,
     tidy_dashes,
     web_citation_payload,
@@ -124,14 +126,25 @@ async def list_conversations(
     *,
     cursor: str | None,
     limit: int = DEFAULT_LIMIT,
+    query: str | None = None,
 ) -> tuple[list[Conversation], str | None]:
-    """Most recently active first."""
+    """Most recently active first. `query` matches the title or any message text."""
     stmt = (
         select(Conversation)
         .where(Conversation.workspace_id == workspace_id, Conversation.created_by == user_id)
         .order_by(Conversation.updated_at.desc(), Conversation.id.desc())
         .limit(limit + 1)
     )
+    if query and query.strip():
+        pattern = (
+            "%" + query.strip()[:200].replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        )
+        in_messages = exists().where(
+            Message.conversation_id == Conversation.id,
+            Message.workspace_id == workspace_id,
+            Message.content.ilike(pattern, escape="\\"),
+        )
+        stmt = stmt.where(Conversation.title.ilike(pattern, escape="\\") | in_messages)
     after = decode_cursor(cursor)
     if after is not None:
         updated = datetime.fromisoformat(str(after["updated_at"]))
@@ -315,6 +328,7 @@ async def answer_stream(
         yield AnswerEvent("error", {"message": exc.message, "code": exc.code})
         return
     history = [HistoryMessage(role=m.role.value, content=m.content) for m in history_rows]
+    yield AnswerEvent("status", {"stage": "searching", "web": request.web_search})
     style = AnswerStyle(length=answer_settings.length, language=answer_settings.language)
 
     try:
@@ -354,8 +368,14 @@ async def answer_stream(
         )
         web: list[WebItem] | None = None
         if web_task is not None:
+            if not web_task.done():
+                yield AnswerEvent("status", {"stage": "web", "passages": len(items)})
             found = await web_task
             web = web_items(found, first_marker=max((i.marker for i in items), default=0) + 1)
+        yield AnswerEvent(
+            "status",
+            {"stage": "writing", "passages": len(items), "web_pages": len(web) if web is not None else None},
+        )
         candidates = [citation_payload(i) for i in items] + [web_citation_payload(w) for w in web or []]
         yield AnswerEvent(
             "retrieval", {"query": query, "candidates": candidates, "web_search": web is not None}
@@ -379,12 +399,16 @@ async def answer_stream(
                 UsageKind.chat,
             )
         )
+        suggestions = await _followups(ai, question, answer, request, usage)
+        if suggestions:
+            yield AnswerEvent("suggestions", {"questions": suggestions})
         message_id = await _save_answer(
             sessionmaker,
             request,
             answer,
             citations,
             result,
+            suggestions=suggestions,
             latency_ms=int((time.monotonic() - started) * 1000),
             usage=usage,
         )
@@ -404,6 +428,31 @@ async def answer_stream(
         log.exception("answer_failed", conversation_id=str(request.conversation_id))
         await _save_usage(sessionmaker, usage)
         yield AnswerEvent("error", {"message": "Something went wrong while answering. Please try again."})
+
+
+async def _followups(
+    ai: AIServices, question: str, answer: str, request: AnswerRequest, usage: list[UsageEvent]
+) -> list[str]:
+    """Three follow-up questions. Best effort: a failure just means no suggestions."""
+    if not answer:
+        return []
+    try:
+        result = await ai.fast.complete(followup_messages(question, answer), max_tokens=160)
+    except Exception:
+        log.warning("followups_failed", conversation_id=str(request.conversation_id))
+        return []
+    usage.append(
+        _usage(
+            request.workspace_id,
+            request.user_id,
+            result.model,
+            result.tokens_in,
+            result.tokens_out,
+            UsageKind.chat,
+        )
+    )
+    asked = question.strip().lower().rstrip("?")
+    return [q for q in parse_questions(result.text) if q.lower().rstrip("?") != asked]
 
 
 async def _page_starts(
@@ -436,6 +485,7 @@ async def _save_answer(
     *,
     latency_ms: int,
     usage: list[UsageEvent],
+    suggestions: list[str] | None = None,
 ) -> uuid.UUID:
     async with sessionmaker() as session:
         message = Message(
@@ -448,6 +498,7 @@ async def _save_answer(
             tokens_in=result.tokens_in,
             tokens_out=result.tokens_out,
             latency_ms=latency_ms,
+            suggestions=suggestions or [],
         )
         session.add(message)
         session.add_all(usage)

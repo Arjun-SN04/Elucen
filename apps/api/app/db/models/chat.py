@@ -50,3 +50,5 @@ class Message(UUIDPrimaryKey, Timestamps, Base):
     tokens_out: Mapped[int | None] = mapped_column(Integer)
     latency_ms: Mapped[int | None] = mapped_column(Integer)
     feedback: Mapped[Feedback | None] = mapped_column(_pg_enum(Feedback, "message_feedback"))
+    # Follow-up questions suggested under an answer.
+    suggestions: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")

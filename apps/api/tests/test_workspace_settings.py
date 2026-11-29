@@ -118,7 +118,7 @@ async def _ask(
         f"/workspaces/{wid}/conversations/{cid}/messages", json={"content": question, **extra}, headers=h
     )
     assert resp.status_code == 200, resp.text
-    return parse_sse(resp.text)
+    return [e for e in parse_sse(resp.text) if e[0] != "status"]
 
 
 async def test_web_search_answer_cites_the_web_page(client: httpx.AsyncClient, tokens: TokenFactory) -> None:

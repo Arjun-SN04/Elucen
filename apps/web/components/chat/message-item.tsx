@@ -4,7 +4,7 @@ import type { Citation } from "@elucen/api-client";
 import { CopyButton, CopyButtonIcon } from "@animate-ui/react/primitives/buttons/copy";
 import { Slide } from "@animate-ui/react/primitives/effects/slide";
 import { ShimmeringText } from "@animate-ui/react/primitives/texts/shimmering";
-import { Check, Copy, RefreshCw, ThumbsDown, ThumbsUp } from "lucide-react";
+import { Check, Copy, CornerDownRight, RefreshCw, ThumbsDown, ThumbsUp } from "lucide-react";
 
 import { LogoMark } from "@/components/brand/logo";
 import { AnswerMarkdown } from "@/components/chat/answer-markdown";
@@ -50,6 +50,25 @@ function CitedSources({ citations }: { citations: Citation[] }) {
   );
 }
 
+function Followups({ questions, onAsk }: { questions: string[]; onAsk: (question: string) => void }) {
+  return (
+    <div className="mt-3 grid gap-1.5" aria-label="Suggested follow-up questions">
+      {questions.map((q, i) => (
+        <Slide key={q} direction="up" offset={6} delay={i * 70}>
+          <button
+            type="button"
+            onClick={() => onAsk(q)}
+            className="text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring flex w-full items-center gap-2 rounded-md border border-dashed px-3 py-1.5 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          >
+            <CornerDownRight className="size-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0 truncate">{q}</span>
+          </button>
+        </Slide>
+      ))}
+    </div>
+  );
+}
+
 function IconAction({
   label,
   onClick,
@@ -91,7 +110,12 @@ export function AssistantMessage({
   feedback,
   onFeedback,
   onRegenerate,
+  suggestions,
+  onAsk,
 }: {
+  suggestions?: string[];
+  /** Ask a suggested follow-up question. */
+  onAsk?: (question: string) => void;
   content: string;
   citations: Citation[];
   streaming?: boolean;
@@ -118,6 +142,9 @@ export function AssistantMessage({
         </p>
       )}
       {!streaming && <CitedSources citations={citations} />}
+      {!streaming && onAsk && suggestions && suggestions.length > 0 && (
+        <Followups questions={suggestions} onAsk={onAsk} />
+      )}
       {!streaming && (onFeedback || onRegenerate) && (
         <div className="mt-1 flex gap-0.5 opacity-70 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
           <Tooltip>

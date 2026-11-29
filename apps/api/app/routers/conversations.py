@@ -39,11 +39,15 @@ Limit = Annotated[int, Query(ge=1, le=MAX_LIMIT)]
 
 @router.get("/conversations", operation_id="listConversations")
 async def list_conversations(
-    ctx: ViewerCtx, session: SessionDep, cursor: str | None = None, limit: Limit = DEFAULT_LIMIT
+    ctx: ViewerCtx,
+    session: SessionDep,
+    cursor: str | None = None,
+    limit: Limit = DEFAULT_LIMIT,
+    q: Annotated[str | None, Query(max_length=200, description="Search titles and messages.")] = None,
 ) -> Page[ConversationOut]:
     """The caller's conversations in this workspace, most recently active first."""
     items, next_cursor = await svc.list_conversations(
-        session, ctx.workspace.id, ctx.user.id, cursor=cursor, limit=limit
+        session, ctx.workspace.id, ctx.user.id, cursor=cursor, limit=limit, query=q
     )
     return Page(items=[ConversationOut.build(c) for c in items], next_cursor=next_cursor)
 

@@ -1,9 +1,9 @@
 "use client";
 
-import { MessageSquarePlus, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { MessageSquarePlus, MoreHorizontal, Pencil, Search, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -70,7 +70,13 @@ function RenameInput({
 
 export function ConversationList({ workspaceId, activeId }: { workspaceId: string; activeId?: string }) {
   const router = useRouter();
-  const conversations = useConversations(workspaceId);
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setQuery(search), 250);
+    return () => clearTimeout(t);
+  }, [search]);
+  const conversations = useConversations(workspaceId, query);
   const remove = useDeleteConversation(workspaceId);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<Conversation | null>(null);
@@ -85,6 +91,28 @@ export function ConversationList({ workspaceId, activeId }: { workspaceId: strin
             <MessageSquarePlus className="size-4" aria-hidden /> New chat
           </Link>
         </Button>
+        <div className="relative mt-2">
+          <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" aria-hidden />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && setSearch("")}
+            placeholder="Search chats"
+            aria-label="Search conversations"
+            maxLength={200}
+            className="h-8 pr-7 pl-8 text-sm"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5"
+              aria-label="Clear search"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
+        </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         {conversations.isPending ? (
@@ -94,7 +122,9 @@ export function ConversationList({ workspaceId, activeId }: { workspaceId: strin
             ))}
           </div>
         ) : items.length === 0 ? (
-          <p className="text-muted-foreground px-2 py-1 text-sm">Your conversations appear here.</p>
+          <p className="text-muted-foreground px-2 py-1 text-sm">
+            {query.trim() ? `No chats match "${query.trim()}".` : "Your conversations appear here."}
+          </p>
         ) : (
           <ul className="grid gap-0.5">
             {items.map((c) => (

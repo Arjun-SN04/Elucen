@@ -881,6 +881,11 @@ export interface components {
             /** Model */
             model: string | null;
             role: components["schemas"]["MessageRole"];
+            /**
+             * Suggestions
+             * @description Follow-up questions for an answer.
+             */
+            suggestions?: string[];
             /** Tokens In */
             tokens_in: number | null;
             /** Tokens Out */
@@ -1827,6 +1832,8 @@ export interface operations {
             query?: {
                 cursor?: string | null;
                 limit?: number;
+                /** @description Search titles and messages. */
+                q?: string | null;
             };
             header?: never;
             path: {

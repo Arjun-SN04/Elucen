@@ -794,6 +794,14 @@
           "role": {
             "$ref": "#/components/schemas/MessageRole"
           },
+          "suggestions": {
+            "description": "Follow-up questions for an answer.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          },
           "tokens_in": {
             "anyOf": [
               {
@@ -2479,6 +2487,25 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Search titles and messages.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Search titles and messages.",
+              "title": "Q"
             }
           }
         ],

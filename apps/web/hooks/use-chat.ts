@@ -2,6 +2,7 @@
 
 import { openStream, StreamError, type AnswerEvent, type Citation } from "@elucen/api-client";
 import {
+  keepPreviousData,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -19,17 +20,24 @@ type ConversationPage = Schemas["Page_ConversationOut_"];
 
 export const chatKeys = {
   list: (wid: string) => ["workspaces", wid, "conversations"] as const,
+  search: (wid: string, q: string) => ["workspaces", wid, "conversations", "search", q] as const,
   detail: (wid: string, cid: string) => ["workspaces", wid, "conversations", cid] as const,
 };
 
-export function useConversations(workspaceId: string) {
+/** The caller's conversations; with `q`, only those whose title or messages match. */
+export function useConversations(workspaceId: string, q = "") {
+  const query = q.trim();
   return useInfiniteQuery({
-    queryKey: chatKeys.list(workspaceId),
+    queryKey: query ? chatKeys.search(workspaceId, query) : chatKeys.list(workspaceId),
     initialPageParam: undefined as string | undefined,
+    placeholderData: keepPreviousData,
     queryFn: async ({ pageParam }) =>
       unwrap(
         await api.GET("/v1/workspaces/{workspace_id}/conversations", {
-          params: { path: { workspace_id: workspaceId }, query: { limit: 30, cursor: pageParam } },
+          params: {
+            path: { workspace_id: workspaceId },
+            query: { limit: 30, cursor: pageParam, ...(query ? { q: query } : {}) },
+          },
         }),
       ),
     getNextPageParam: (last) => last.next_cursor ?? undefined,
@@ -142,6 +150,11 @@ export interface PendingAnswer {
   question: string | null;
   /** Whether this answer also searches the web. */
   webSearch: boolean;
+  /** What the server is doing right now, for the progress line. */
+  stage: "searching" | "web" | "writing";
+  passages?: number;
+  webPages?: number | null;
+  suggestions: string[];
   text: string;
   candidates: Citation[];
   citations: Citation[] | null;
@@ -169,7 +182,16 @@ export function useAnswerStream(workspaceId: string, conversationId: string) {
       controllerRef.current?.abort();
       const controller = new AbortController();
       controllerRef.current = controller;
-      setPending({ question: content, webSearch, text: "", candidates: [], citations: null, status: "searching" });
+      setPending({
+        question: content,
+        webSearch,
+        stage: "searching",
+        suggestions: [],
+        text: "",
+        candidates: [],
+        citations: null,
+        status: "searching",
+      });
       const path =
         content === null
           ? `/v1/workspaces/${workspaceId}/conversations/${conversationId}/regenerate`
@@ -187,6 +209,20 @@ export function useAnswerStream(workspaceId: string, conversationId: string) {
         });
         for await (const message of stream) {
           switch (message.event) {
+            case "status":
+              setPending(
+                (p) =>
+                  p && {
+                    ...p,
+                    stage: message.data.stage,
+                    passages: message.data.passages ?? p.passages,
+                    webPages: message.data.web_pages ?? p.webPages,
+                  },
+              );
+              break;
+            case "suggestions":
+              setPending((p) => p && { ...p, suggestions: message.data.questions });
+              break;
             case "retrieval":
               setPending((p) => p && { ...p, candidates: message.data.candidates, status: "streaming" });
               break;
@@ -239,4 +275,22 @@ export function useAnswerStream(workspaceId: string, conversationId: string) {
     dismissError: () => setPending(null),
     stop,
   };
+}
+
+
+/** The progress line shown while an answer is being prepared. */
+export function pendingStatusText(p: Pick<PendingAnswer, "stage" | "webSearch" | "passages" | "webPages">): string {
+  const found = (n: number | undefined, one: string, many: string) =>
+    n === undefined ? "" : `${n === 0 ? "No" : n} ${n === 1 ? one : many}`;
+  switch (p.stage) {
+    case "searching":
+      return p.webSearch ? "Searching your sources and the web…" : "Searching your sources…";
+    case "web":
+      return `${found(p.passages, "passage", "passages")} found. Reading the web…`.trim();
+    case "writing": {
+      const parts = [found(p.passages, "passage", "passages")];
+      if (p.webPages != null) parts.push(found(p.webPages, "web page", "web pages"));
+      return `${parts.filter(Boolean).join(" and ")} found. Writing the answer…`;
+    }
+  }
 }

@@ -66,6 +66,7 @@ class MessageOut(ApiModel):
     tokens_out: int | None
     latency_ms: int | None
     feedback: Feedback | None
+    suggestions: list[str] = Field(default_factory=list, description="Follow-up questions for an answer.")
     created_at: datetime
 
     @classmethod

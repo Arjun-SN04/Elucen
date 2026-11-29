@@ -9,6 +9,11 @@ export type Citation = components["schemas"]["Citation"];
 
 /** Events streamed by `POST .../conversations/{id}/messages` and `.../regenerate`. */
 export type AnswerEvent =
+  | {
+      event: "status";
+      data: { stage: "searching" | "web" | "writing"; web?: boolean; passages?: number; web_pages?: number | null };
+    }
+  | { event: "suggestions"; data: { questions: string[] } }
   | { event: "retrieval"; data: { query: string; candidates: Citation[]; web_search?: boolean } }
   | { event: "token"; data: { text: string } }
   | { event: "citations"; data: { citations: Citation[] } }
