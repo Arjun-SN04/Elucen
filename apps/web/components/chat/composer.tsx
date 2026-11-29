@@ -4,6 +4,7 @@ import { ArrowUp, Square } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 const MAX_CHARS = 4000;
 
@@ -17,7 +18,10 @@ export function Composer({
   initialValue = "",
   autoFocus,
   footer,
+  size = "default",
 }: {
+  /** "lg" for the new-chat screen: taller, with larger text. */
+  size?: "default" | "lg";
   onSend: (text: string) => void;
   onStop?: () => void;
   busy?: boolean;
@@ -48,7 +52,10 @@ export function Composer({
 
   return (
     <form
-      className="bg-background focus-within:ring-ring/40 rounded-2xl border shadow-sm focus-within:ring-2"
+      className={cn(
+        "bg-background focus-within:border-foreground/20 rounded-2xl border shadow-sm transition-[border-color,box-shadow] focus-within:shadow-md",
+        size === "lg" && "rounded-3xl shadow-[0_8px_30px_-12px_rgba(0,0,0,0.25)]",
+      )}
       onSubmit={(e) => {
         e.preventDefault();
         submit();
@@ -73,9 +80,12 @@ export function Composer({
             submit();
           }
         }}
-        className="placeholder:text-muted-foreground block max-h-60 w-full resize-none bg-transparent px-4 pt-3 pb-1 text-sm outline-none"
+        className={cn(
+          "placeholder:text-muted-foreground block max-h-60 w-full resize-none bg-transparent px-4 pt-3 pb-1 text-sm outline-none",
+          size === "lg" && "min-h-20 px-5 pt-4 text-[15px]",
+        )}
       />
-      <div className="flex items-center justify-between gap-2 px-2 pb-2">
+      <div className={cn("flex items-center justify-between gap-2 px-2 pb-2", size === "lg" && "px-3 pb-3")}>
         <div className="min-w-0">{footer}</div>
         {busy ? (
           <Button type="button" size="icon" variant="secondary" className="size-8 rounded-full" onClick={onStop} aria-label="Stop">

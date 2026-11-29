@@ -189,6 +189,7 @@ export function ChatView({ conversationId }: { conversationId: string }) {
       <div className="mx-auto w-full max-w-3xl px-4 pb-4 md:px-6">
         <Composer
           busy={busy}
+          placeholder={isGeneral ? "Ask anything…" : "Ask a question about your sources…"}
           onSend={(text) => void send(text, web.enabled)}
           onStop={stop}
           footer={
