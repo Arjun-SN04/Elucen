@@ -12,8 +12,15 @@ def test_neon_url_is_translated_for_asyncpg() -> None:
     assert not target.pooled
 
 
-def test_pooler_hosts_disable_prepared_statement_caching() -> None:
+def test_neon_pooler_keeps_the_statement_cache() -> None:
+    # Neon's PgBouncer supports prepared statements; the cache saves two round trips per query.
     target = asyncpg_target("postgres://u:p@ep-x-pooler.eu-central-1.aws.neon.tech/db?sslmode=verify-full")
+    assert not target.pooled
+    assert "statement_cache_size" not in target.connect_args
+
+
+def test_pooler_hosts_disable_prepared_statement_caching() -> None:
+    target = asyncpg_target("postgres://u:p@db.example.com/db?sslmode=verify-full", pooled=True)
     assert target.pooled
     assert target.url.endswith("/db?prepared_statement_cache_size=0")
     assert target.connect_args["ssl"] == "verify-full"

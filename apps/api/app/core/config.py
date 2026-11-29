@@ -25,8 +25,8 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+asyncpg://elucen:elucen@localhost:5432/elucen"
     db_pool_size: int = 10
-    # Whether DATABASE_URL points at a transaction-mode pooler (PgBouncer). None = detect
-    # Neon "-pooler" hosts and Supabase's pooler; set explicitly for other providers.
+    # Whether DATABASE_URL points at a transaction-mode pooler that can't keep prepared statements.
+    # None = detect (Supabase's pooler). Neon's pooler supports them, so it isn't treated as one.
     database_pooled: bool | None = None
 
     web_origin: str = "http://localhost:3000"

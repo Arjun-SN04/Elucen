@@ -179,3 +179,8 @@ Short records of non-obvious choices: what, why, and what else was considered. N
   - The services are in Frankfurt, so from the owner's machine processing a PDF took ~40 s (≈5 s locally) and pages are slower.
   - It saves only ~150 MB of RAM; the big consumer is the web dev server.
 - **Safety:** only the data-service settings (`DATABASE_URL`, `REDIS_URL`, `S3_*`, `SMTP_*`) are taken from `prod.env`; the site URLs stay `localhost`. The API tests drop all tables, so `make test-api` starts the local Postgres container, and `conftest.py` refuses any `TEST_DATABASE_URL` that isn't a local host.
+
+### D38. Fewer round trips to a cloud database
+- **Statement cache on for Neon's pooler.** D34 turned asyncpg's statement cache off for every transaction-mode pooler. That makes each query three round trips (prepare, describe, execute) instead of one. Neon's pooler runs a PgBouncer that supports prepared statements: measured from the owner's machine, a typical query took ~510 ms with the cache off and ~162 ms with it on. A stress run (90 concurrent transactions × 10 queries, three engines) had no errors. Only Supabase's pooler (or `DATABASE_POOLED=true`) still gets the workaround.
+- **The worker reuses connections within a task.** It used NullPool, so every progress update opened a new TLS + SCRAM connection. Each task now has a small pool, disposed when the task ends. Processing the test PDF against the Frankfurt services from the owner's machine went from ~36 s to ~18 s.
+- **Location still dominates.** Measured from the owner's machine: Mumbai 25 ms, Singapore 92 ms, Frankfurt 165 ms, Virginia 267 ms per round trip. Neon's free plan also pauses an idle database, and the first query after that took ~3.8 s.

@@ -32,13 +32,12 @@ Every request talks to the database, so distance adds latency.
    DATABASE_URL=postgresql://user:password@ep-xxx-pooler....neon.tech/neondb?sslmode=require&channel_binding=require
    ```
 
-You don't need to change the URL. Both apps translate it for their drivers, and a `-pooler`
-host turns off prepared-statement caching automatically (D34). The first start creates the
+You don't need to change the URL. Both apps translate it for their drivers (D34, D38). The first start creates the
 `vector` extension and every table.
 
 *Other providers:* any Postgres 16+ with the `vector` extension works, for example Supabase,
-AWS RDS or Google Cloud SQL. For a transaction-mode pooler other than Neon's or Supabase's,
-set `DATABASE_POOLED=true`.
+AWS RDS or Google Cloud SQL. Supabase's pooler is detected automatically. For another
+transaction-mode pooler without prepared-statement support, set `DATABASE_POOLED=true`.
 
 ## 2. Redis: Redis Cloud (or Upstash)
 

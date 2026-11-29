@@ -5,9 +5,11 @@ asyncpg spells TLS differently (`ssl=`) and rejects libpq-only parameters, so th
 translated here. One `DATABASE_URL` then works for the API, the worker, Alembic and (after
 `nodePostgresUrl` in apps/web) Better Auth.
 
-Connection poolers in transaction mode (PgBouncer: Neon's `-pooler` hosts, Supabase's port
-6543) can't keep prepared statements between transactions, so statement caching is turned off
-and each prepared statement gets a unique name.
+Transaction-mode poolers that can't keep prepared statements between transactions (Supabase's
+pooler on port 6543, or older PgBouncer; set DATABASE_POOLED=true) get statement caching turned
+off and a unique name per prepared statement. Neon's `-pooler` endpoint runs a PgBouncer that
+supports prepared statements, so it keeps the cache: each query is then one round trip instead
+of three (D38).
 """
 
 import uuid
@@ -47,12 +49,13 @@ def _unique_statement_name() -> str:
 
 
 def is_pooler_host(host: str, port: int | None) -> bool:
+    """Known poolers that don't support prepared statements (Supabase transaction mode)."""
     host = host.lower()
-    return "-pooler." in host or host.endswith(".pooler.supabase.com") or port == 6543
+    return host.endswith(".pooler.supabase.com") or port == 6543
 
 
 def asyncpg_target(raw: str, *, pooled: bool | None = None) -> AsyncpgTarget:
-    """Normalise `raw` for SQLAlchemy + asyncpg. `pooled=None` detects known pooler hosts."""
+    """Normalise `raw` for SQLAlchemy + asyncpg. `pooled=None` detects poolers that need the workaround."""
     parts = urlsplit(raw.strip())
     if parts.scheme not in _SCHEMES:
         raise DatabaseUrlError("DATABASE_URL must start with postgresql:// (or postgres://).")

@@ -1,7 +1,8 @@
 """Running async code from synchronous Celery tasks.
 
 Each task run gets its own event loop (asyncio.run), so it also gets its own database
-engine (NullPool: connections can't be shared across loops) and Redis client.
+engine (a small pool, disposed when the task ends: connections can't be shared across loops)
+and Redis client.
 """
 
 from collections.abc import AsyncIterator
@@ -19,7 +20,7 @@ from app.storage.s3 import S3Storage
 
 @asynccontextmanager
 async def ingestion_deps(settings: Settings) -> AsyncIterator[IngestionDeps]:
-    engine = create_engine(settings, null_pool=True)
+    engine = create_engine(settings, task_scoped=True)
     redis = aioredis.from_url(settings.redis_url, health_check_interval=30, socket_keepalive=True)
     ai = build_ai_services(settings)
     try:
