@@ -134,3 +134,35 @@
   color: transparent;
   border-radius: 2px;
 }
+
+/* ---------------------------------------------------------------- brand */
+.brand-gradient {
+  background-image: linear-gradient(135deg, oklch(0.55 0.22 275), oklch(0.6 0.24 300) 55%, oklch(0.66 0.22 335));
+}
+.brand-text {
+  background-image: linear-gradient(100deg, oklch(0.52 0.22 275), oklch(0.58 0.24 300) 50%, oklch(0.64 0.22 335));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.dark .brand-text {
+  background-image: linear-gradient(100deg, oklch(0.75 0.15 275), oklch(0.78 0.17 300) 50%, oklch(0.8 0.15 335));
+}
+/* Faint grid that fades out towards the edges. */
+.bg-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in oklch, var(--foreground) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklch, var(--foreground) 6%, transparent) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+}
+.brand-glow {
+  background: radial-gradient(closest-side, oklch(0.6 0.24 300 / 0.35), transparent);
+  filter: blur(40px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .motion-safe-only {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -163,7 +163,7 @@ function MemberRow({ member, isSelf }: { member: Schemas["MemberOut"]; isSelf: b
       await remove.mutateAsync(member.user_id);
       if (isSelf) {
         setLast(null);
-        router.replace("/");
+        router.replace("/app");
       } else {
         toast.success(`Removed ${member.name ?? member.email}`);
       }

@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { fileProblem, inviteSchema, linkSchema, safeNext, signUpSchema } from "./schemas";
+import {
+  changePasswordSchema,
+  fileProblem,
+  inviteSchema,
+  linkSchema,
+  resetPasswordSchema,
+  safeNext,
+  signUpSchema,
+} from "./schemas";
 
 describe("safeNext", () => {
   it("allows same-site paths", () => {
@@ -11,7 +19,7 @@ describe("safeNext", () => {
   it.each(["https://evil.test", "//evil.test", "/\\evil.test", "javascript:alert(1)", "", null, undefined])(
     "rejects %s",
     (value) => {
-      expect(safeNext(value)).toBe("/");
+      expect(safeNext(value)).toBe("/app");
     },
   );
 });
@@ -41,5 +49,19 @@ describe("sources", () => {
     expect(fileProblem({ name: "photo.png", size: 10 })).toMatch(/upload a PDF/);
     expect(fileProblem({ name: "big.pdf", size: 60 * 1024 * 1024 }, 50)).toMatch(/larger than 50 MB/);
     expect(fileProblem({ name: "empty.txt", size: 0 })).toMatch(/empty/);
+  });
+});
+
+describe("password schemas", () => {
+  it("requires matching new passwords", () => {
+    expect(resetPasswordSchema.safeParse({ password: "long-enough-1", confirm: "long-enough-1" }).success).toBe(true);
+    expect(resetPasswordSchema.safeParse({ password: "long-enough-1", confirm: "different" }).success).toBe(false);
+    expect(resetPasswordSchema.safeParse({ password: "short", confirm: "short" }).success).toBe(false);
+  });
+
+  it("rejects reusing the current password", () => {
+    const same = { current: "old-password-1", password: "old-password-1", confirm: "old-password-1" };
+    expect(changePasswordSchema.safeParse(same).success).toBe(false);
+    expect(changePasswordSchema.safeParse({ ...same, password: "new-password-2", confirm: "new-password-2" }).success).toBe(true);
   });
 });

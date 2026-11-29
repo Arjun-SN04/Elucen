@@ -1,7 +1,8 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronsUpDown, LogOut } from "lucide-react";
+import { ChevronsUpDown, LogOut, UserRound } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { UserAvatar } from "@/components/layout/user-avatar";
@@ -15,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { clearApiToken } from "@/lib/api";
+import { useCurrentWorkspace } from "@/components/workspace/workspace-context";
 import { signOut, useSession } from "@/lib/auth-client";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 
@@ -24,13 +26,14 @@ export function UserMenu() {
   const queryClient = useQueryClient();
   const setLast = useWorkspaceStore((s) => s.setLastWorkspaceId);
   const user = session?.user;
+  const workspace = useCurrentWorkspace();
 
   async function handleSignOut() {
     await signOut();
     clearApiToken();
     queryClient.clear();
     setLast(null);
-    router.replace("/sign-in");
+    router.replace("/");
     router.refresh();
   }
 
@@ -50,6 +53,12 @@ export function UserMenu() {
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="start" className="w-56">
             <DropdownMenuLabel className="truncate">{user?.email}</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link href={`/w/${workspace.id}/account`}>
+                <UserRound className="size-4" aria-hidden /> Account settings
+              </Link>
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => void handleSignOut()}>
               <LogOut className="size-4" aria-hidden /> Sign out

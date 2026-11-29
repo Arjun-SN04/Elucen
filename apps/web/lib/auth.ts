@@ -3,7 +3,7 @@ import { nextCookies } from "better-auth/next-js";
 import { jwt } from "better-auth/plugins";
 import { Pool } from "pg";
 
-import { sendEmail, verificationEmail } from "./email";
+import { passwordChangedEmail, resetPasswordEmail, sendEmail, verificationEmail } from "./email";
 import { enabledSocialProviders, nodePostgresUrl, serverEnv } from "./server-env";
 
 const env = serverEnv();
@@ -25,6 +25,17 @@ export const auth = betterAuth({
     requireEmailVerification: env.REQUIRE_EMAIL_VERIFICATION,
     minPasswordLength: 8,
     maxPasswordLength: 128,
+    // "Forgot password": Better Auth emails a link to /api/auth/reset-password/<token>, which
+    // redirects to our /reset-password page with the token.
+    sendResetPassword: async ({ user, url }) => {
+      // Not awaited: the response time must not reveal whether the account exists.
+      void sendEmail(resetPasswordEmail(user.email, user.name, url));
+    },
+    resetPasswordTokenExpiresIn: 60 * 60,
+    revokeSessionsOnPasswordReset: true,
+    onPasswordReset: async ({ user }) => {
+      void sendEmail(passwordChangedEmail(user.email, user.name, `${env.BETTER_AUTH_URL}/sign-in`));
+    },
   },
   emailVerification: {
     sendOnSignUp: env.REQUIRE_EMAIL_VERIFICATION,
@@ -55,6 +66,9 @@ export const auth = betterAuth({
       "/sign-in/email": { window: 60, max: 10 },
       "/sign-up/email": { window: 60, max: 5 },
       "/send-verification-email": { window: 60, max: 3 },
+      "/request-password-reset": { window: 60, max: 3 },
+      "/reset-password": { window: 60, max: 5 },
+      "/change-password": { window: 60, max: 5 },
     },
   },
   plugins: [

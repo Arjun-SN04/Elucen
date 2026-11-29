@@ -3,6 +3,7 @@ import { z } from "zod";
 export const signInSchema = z.object({
   email: z.email("Enter a valid email address."),
   password: z.string().min(1, "Enter your password."),
+  rememberMe: z.boolean(),
 });
 export type SignInValues = z.infer<typeof signInSchema>;
 
@@ -15,6 +16,24 @@ export const signUpSchema = z.object({
     .max(128, "Use at most 128 characters."),
 });
 export type SignUpValues = z.infer<typeof signUpSchema>;
+
+export const forgotPasswordSchema = z.object({
+  email: z.email("Enter a valid email address."),
+});
+export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
+
+const newPassword = z.string().min(8, "Use at least 8 characters.").max(128, "Use at most 128 characters.");
+
+export const resetPasswordSchema = z
+  .object({ password: newPassword, confirm: z.string() })
+  .refine((v) => v.password === v.confirm, { path: ["confirm"], message: "The passwords don't match." });
+export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
+
+export const changePasswordSchema = z
+  .object({ current: z.string().min(1, "Enter your current password."), password: newPassword, confirm: z.string() })
+  .refine((v) => v.password === v.confirm, { path: ["confirm"], message: "The passwords don't match." })
+  .refine((v) => v.password !== v.current, { path: ["password"], message: "Choose a password you haven't used here." });
+export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
 
 export const workspaceSchema = z.object({
   name: z.string().trim().min(1, "Give your workspace a name.").max(100, "Use at most 100 characters."),
@@ -57,7 +76,7 @@ export const questionSchema = z.object({
 });
 
 /** Only allow same-site relative redirects (prevents open redirects). */
-export function safeNext(value: string | null | undefined, fallback = "/"): string {
+export function safeNext(value: string | null | undefined, fallback = "/app"): string {
   if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return fallback;
   return value;
 }

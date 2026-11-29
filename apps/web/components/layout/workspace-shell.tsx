@@ -36,7 +36,7 @@ export function WorkspaceShell({ workspaceId, children }: { workspaceId: string;
         onRetry={notFound ? undefined : () => void workspace.refetch()}
         action={
           <Button asChild>
-            <Link href="/" onClick={() => setLast(null)}>
+            <Link href="/app" onClick={() => setLast(null)}>
               Go to my workspace
             </Link>
           </Button>

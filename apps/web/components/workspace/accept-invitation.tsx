@@ -60,7 +60,7 @@ export function AcceptInvitation({ token }: { token: string }) {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Button className="w-full" onClick={() => router.replace("/")}>
+          <Button className="w-full" onClick={() => router.replace("/app")}>
             Go to Elucen
           </Button>
         </CardContent>

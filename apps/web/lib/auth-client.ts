@@ -7,4 +7,14 @@ export const authClient = createAuthClient({
   plugins: [jwtClient()],
 });
 
-export const { useSession, signIn, signUp, signOut, sendVerificationEmail } = authClient;
+export const {
+  useSession,
+  signIn,
+  signUp,
+  signOut,
+  sendVerificationEmail,
+  requestPasswordReset,
+  resetPassword,
+  changePassword,
+  updateUser,
+} = authClient;

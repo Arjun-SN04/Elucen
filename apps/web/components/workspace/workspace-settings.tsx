@@ -133,7 +133,7 @@ function DangerZone() {
       }
       setLast(null);
       setConfirm(null);
-      router.replace("/");
+      router.replace("/app");
     } catch (error) {
       toast.error(errorMessage(error, "That didn't work. Please try again."));
     }
