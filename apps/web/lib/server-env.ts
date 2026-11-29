@@ -1,0 +1,62 @@
+import path from "node:path";
+
+import { loadEnvConfig } from "@next/env";
+import { z } from "zod";
+
+// Next.js loads the root .env via next.config.ts. Tools that import lib/auth.ts
+// directly (Better Auth CLI, seed script) run with cwd=apps/web and load it here.
+if (process.env.BETTER_AUTH_SECRET === undefined) {
+  loadEnvConfig(path.resolve(process.cwd(), "../.."), process.env.NODE_ENV !== "production", console, true);
+}
+
+const schema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  DATABASE_URL: z.string().min(1),
+  BETTER_AUTH_SECRET: z.string().min(16, "BETTER_AUTH_SECRET must be at least 16 characters"),
+  BETTER_AUTH_URL: z.url(),
+  WEB_ORIGIN: z.url().optional(),
+  GOOGLE_CLIENT_ID: z.string().optional().default(""),
+  GOOGLE_CLIENT_SECRET: z.string().optional().default(""),
+  GITHUB_CLIENT_ID: z.string().optional().default(""),
+  GITHUB_CLIENT_SECRET: z.string().optional().default(""),
+  SMTP_HOST: z.string().default("localhost"),
+  SMTP_PORT: z.coerce.number().int().default(1025),
+  SMTP_USER: z.string().optional().default(""),
+  SMTP_PASSWORD: z.string().optional().default(""),
+  SMTP_FROM: z.string().default("Elucen <no-reply@elucen.local>"),
+  SMTP_STARTTLS: z
+    .string()
+    .optional()
+    .transform((v) => v === "true"),
+});
+
+export type ServerEnv = z.infer<typeof schema>;
+
+let cached: ServerEnv | undefined;
+
+/** Server-only environment, validated on first use. */
+export function serverEnv(): ServerEnv {
+  if (!cached) {
+    const parsed = schema.safeParse(process.env);
+    if (!parsed.success) {
+      const issues = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+      throw new Error(`Invalid server environment: ${issues}`);
+    }
+    cached = parsed.data;
+  }
+  return cached;
+}
+
+export type SocialProvider = "google" | "github";
+
+export function enabledSocialProviders(env: ServerEnv = serverEnv()): SocialProvider[] {
+  const providers: SocialProvider[] = [];
+  if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) providers.push("google");
+  if (env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET) providers.push("github");
+  return providers;
+}
+
+/** The API uses SQLAlchemy's asyncpg URL; node-postgres needs the plain form. */
+export function nodePostgresUrl(url: string): string {
+  return url.replace(/^postgresql\+asyncpg:/, "postgresql:");
+}
