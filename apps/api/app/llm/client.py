@@ -197,6 +197,16 @@ class FakeChat:
         system = "\n".join(m.content for m in messages if m.role == "system")
         if "standalone question" in system:
             return messages[-1].content.rsplit("Follow-up question:", 1)[-1].strip()
+        if "live web search" in system:
+            asked = messages[-1].content.lower()
+            return "YES" if any(w in asked for w in ("latest", "today", "current", "news", "price")) else "NO"
+        if "chatting with you directly" in system:
+            question = messages[-1].content.rsplit("Question:", 1)[-1].strip()
+            cited = _CONTEXT_ITEM.findall(messages[-1].content)
+            if cited:
+                marker, body = cited[0]
+                return f"From the web: {body.strip().split('. ')[0].rstrip('.')}. [{marker}]"
+            return f"Here's what I know about {question.rstrip('?')}."
         if "You summarize a document" in system:
             excerpt = messages[-1].content.split("<excerpt>", 1)[-1]
             first = next((s.strip() for s in re.split(r"(?<=[.!?])\s+", excerpt) if len(s.strip()) > 20), "")

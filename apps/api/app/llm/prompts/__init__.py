@@ -9,6 +9,8 @@ ANSWER = "answer_v3"
 ANSWER_WEB = "answer_web_v1"
 CONDENSE = "condense_v1"
 FOLLOWUP = "followup_v1"
+GENERAL = "general_v1"
+NEEDS_WEB = "needs_web_v1"
 SUGGEST = "suggest_v1"
 SUMMARY = "summary_v1"
 

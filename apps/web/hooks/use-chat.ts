@@ -279,15 +279,20 @@ export function useAnswerStream(workspaceId: string, conversationId: string) {
 
 
 /** The progress line shown while an answer is being prepared. */
-export function pendingStatusText(p: Pick<PendingAnswer, "stage" | "webSearch" | "passages" | "webPages">): string {
+export function pendingStatusText(
+  p: Pick<PendingAnswer, "stage" | "webSearch" | "passages" | "webPages">,
+  general = false,
+): string {
   const found = (n: number | undefined, one: string, many: string) =>
     n === undefined ? "" : `${n === 0 ? "No" : n} ${n === 1 ? one : many}`;
   switch (p.stage) {
     case "searching":
+      if (general) return p.webSearch ? "Searching the web…" : "Thinking…";
       return p.webSearch ? "Searching your sources and the web…" : "Searching your sources…";
     case "web":
       return `${found(p.passages, "passage", "passages")} found. Reading the web…`.trim();
     case "writing": {
+      if (general && p.webPages == null) return "Writing the answer…";
       const parts = [found(p.passages, "passage", "passages")];
       if (p.webPages != null) parts.push(found(p.webPages, "web page", "web pages"));
       return `${parts.filter(Boolean).join(" and ")} found. Writing the answer…`;

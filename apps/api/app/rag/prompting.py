@@ -12,7 +12,17 @@ from html import escape
 from typing import Any
 
 from app.llm.client import ChatMessage
-from app.llm.prompts import ANSWER, ANSWER_WEB, CONDENSE, FOLLOWUP, SUGGEST, SUMMARY, load_prompt
+from app.llm.prompts import (
+    ANSWER,
+    ANSWER_WEB,
+    CONDENSE,
+    FOLLOWUP,
+    GENERAL,
+    NEEDS_WEB,
+    SUGGEST,
+    SUMMARY,
+    load_prompt,
+)
 from app.rag.retrieval import ContextItem
 from app.rag.web_search import WebResult
 
@@ -137,6 +147,26 @@ def answer_messages(
     user = f"{format_context(items, web)}\n\nQuestion: {question}"
     system = load_prompt(ANSWER_WEB if web is not None else ANSWER) + style_instructions(style)
     return [ChatMessage("system", system), *_history(history), ChatMessage("user", user)]
+
+
+def general_messages(
+    question: str,
+    history: list[HistoryMessage],
+    *,
+    web: list[WebItem] | None = None,
+    style: AnswerStyle | None = None,
+) -> list[ChatMessage]:
+    """General chat: the model's own knowledge, plus web results when there are any."""
+    user = f"{format_context([], web)}\n\nQuestion: {question}" if web else question
+    system = load_prompt(GENERAL) + style_instructions(style)
+    return [ChatMessage("system", system), *_history(history), ChatMessage("user", user)]
+
+
+def needs_web_messages(question: str) -> list[ChatMessage]:
+    return [
+        ChatMessage("system", load_prompt(NEEDS_WEB)),
+        ChatMessage("user", f"Question: {_neutralise(question[:600])}"),
+    ]
 
 
 def condense_messages(question: str, history: list[HistoryMessage]) -> list[ChatMessage]:

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Library } from "lucide-react";
+import { Check, Library, MessagesSquare } from "lucide-react";
 import { useState } from "react";
 
 import { SourceIcon } from "@/components/sources/source-icon";
@@ -10,7 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Input } from "@/components/ui/input";
 import { useReadySources } from "@/hooks/use-sources";
 
-/** Choose which sources answers may use. `null` means all sources. */
+/** Choose which sources answers may use. `null` means all sources; `[]` means general chat (no sources). */
 export function ScopePicker({
   workspaceId,
   value,
@@ -27,8 +27,10 @@ export function ScopePicker({
   const all = sources.data ?? [];
   const visible = all.filter((s) => s.title.toLowerCase().includes(filter.trim().toLowerCase()));
   const selected = new Set(value ?? []);
-  const label =
-    value === null
+  const general = value !== null && value.length === 0;
+  const label = general
+    ? "General chat"
+    : value === null
       ? "All sources"
       : value.length === 1
         ? (all.find((s) => s.id === value[0])?.title ?? "1 source")
@@ -45,7 +47,11 @@ export function ScopePicker({
     <Popover>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="sm" className="text-muted-foreground h-7 max-w-56 gap-1.5 px-2" disabled={disabled}>
-          <Library className="size-3.5 shrink-0" aria-hidden />
+          {general ? (
+            <MessagesSquare className="size-3.5 shrink-0" aria-hidden />
+          ) : (
+            <Library className="size-3.5 shrink-0" aria-hidden />
+          )}
           <span className="truncate">{label}</span>
         </Button>
       </PopoverTrigger>
@@ -68,6 +74,18 @@ export function ScopePicker({
             <Check className={value === null ? "size-4" : "invisible size-4"} aria-hidden />
             All sources
           </button>
+          <button
+            type="button"
+            onClick={() => onChange([])}
+            className="hover:bg-muted flex w-full items-start gap-2 rounded-sm px-2 py-1.5 text-left text-sm"
+          >
+            <Check className={general ? "mt-0.5 size-4 shrink-0" : "invisible mt-0.5 size-4 shrink-0"} aria-hidden />
+            <span>
+              General chat
+              <span className="text-muted-foreground block text-xs">No sources: the AI&apos;s own knowledge, plus the web</span>
+            </span>
+          </button>
+          <div className="bg-border my-1 h-px" aria-hidden />
           {sources.isPending && <p className="text-muted-foreground px-2 py-1.5 text-sm">Loading…</p>}
           {!sources.isPending && all.length === 0 && (
             <p className="text-muted-foreground px-2 py-1.5 text-sm">No ready sources yet.</p>

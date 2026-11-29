@@ -162,3 +162,46 @@ async def test_web_search_respects_workspace_setting(client: httpx.AsyncClient, 
             },
         )
     ]
+
+
+async def _general_ask(
+    client: httpx.AsyncClient, tokens: TokenFactory, wid: str, question: str
+) -> list[tuple[str, Any]]:
+    h = tokens.headers(ALICE)
+    conv = await client.post(f"/workspaces/{wid}/conversations", json={"source_ids": []}, headers=h)
+    assert conv.status_code == 201 and conv.json()["source_ids"] == []
+    resp = await client.post(
+        f"/workspaces/{wid}/conversations/{conv.json()['id']}/messages", json={"content": question}, headers=h
+    )
+    assert resp.status_code == 200, resp.text
+    return parse_sse(resp.text)
+
+
+async def test_general_chat_answers_without_sources(client: httpx.AsyncClient, tokens: TokenFactory) -> None:
+    wid = await create_workspace(client, tokens, ALICE)
+    events = await _general_ask(client, tokens, wid, "What is photosynthesis?")
+    retrieval = dict(events)["retrieval"]
+    assert retrieval["general"] is True and retrieval["web_search"] is False and retrieval["candidates"] == []
+    answer = "".join(d["text"] for e, d in events if e == "token")
+    assert "photosynthesis" in answer and "couldn't find" not in answer
+    assert dict(events)["citations"]["citations"] == []
+    assert events[-1][0] == "done"
+
+
+async def test_general_chat_searches_the_web_when_needed(
+    client: httpx.AsyncClient, tokens: TokenFactory
+) -> None:
+    wid = await create_workspace(client, tokens, ALICE)
+    events = await _general_ask(client, tokens, wid, "What is the latest news about Webonly007?")
+    assert dict(events)["retrieval"]["web_search"] is True
+    citations = dict(events)["citations"]["citations"]
+    assert citations and citations[0]["url"] == "https://example.com/web-result"
+
+    # Not when the workspace has turned web search off.
+    await client.patch(
+        f"/workspaces/{wid}",
+        json={"answer_settings": {"allow_web_search": False}},
+        headers=tokens.headers(ALICE),
+    )
+    events = await _general_ask(client, tokens, wid, "What is the latest news about Webonly007?")
+    assert dict(events)["retrieval"]["web_search"] is False

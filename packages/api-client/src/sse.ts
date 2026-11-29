@@ -14,7 +14,7 @@ export type AnswerEvent =
       data: { stage: "searching" | "web" | "writing"; web?: boolean; passages?: number; web_pages?: number | null };
     }
   | { event: "suggestions"; data: { questions: string[] } }
-  | { event: "retrieval"; data: { query: string; candidates: Citation[]; web_search?: boolean } }
+  | { event: "retrieval"; data: { query: string; candidates: Citation[]; web_search?: boolean; general?: boolean } }
   | { event: "token"; data: { text: string } }
   | { event: "citations"; data: { citations: Citation[] } }
   | { event: "done"; data: { message_id: string; model: string; tokens_in: number; tokens_out: number } }

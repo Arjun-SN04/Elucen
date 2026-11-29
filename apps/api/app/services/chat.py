@@ -41,6 +41,8 @@ from app.rag.prompting import (
     citation_payload,
     condense_messages,
     followup_messages,
+    general_messages,
+    needs_web_messages,
     normalize_markers,
     parse_questions,
     resolve_all_citations,
@@ -330,6 +332,8 @@ async def answer_stream(
     history = [HistoryMessage(role=m.role.value, content=m.content) for m in history_rows]
     yield AnswerEvent("status", {"stage": "searching", "web": request.web_search})
     style = AnswerStyle(length=answer_settings.length, language=answer_settings.language)
+    # An empty scope means general chat: no workspace sources, the model's own knowledge.
+    general = scope is not None and len(scope) == 0
 
     try:
         query = question
@@ -348,43 +352,58 @@ async def answer_stream(
             )
 
         # The web search runs while the workspace is searched.
+        search_web = request.web_search
+        if general and not search_web and ai.web is not None and answer_settings.allow_web_search:
+            search_web = await _needs_web(ai, query, request, usage)
         web_task: asyncio.Task[list[WebResult]] | None = (
             asyncio.create_task(ai.web.search(query, max_results=web_results))
-            if request.web_search and ai.web is not None
+            if search_web and ai.web is not None
             else None
         )
-        async with sessionmaker() as session, session.begin():
-            items, embed_tokens = await retrieve(
-                session,
-                workspace_id=request.workspace_id,
-                query=query,
-                embedder=ai.embedder,
-                reranker=ai.reranker,
-                source_ids=scope,
-                params=params,
+        items: list[ContextItem] = []
+        if not general:
+            async with sessionmaker() as session, session.begin():
+                items, embed_tokens = await retrieve(
+                    session,
+                    workspace_id=request.workspace_id,
+                    query=query,
+                    embedder=ai.embedder,
+                    reranker=ai.reranker,
+                    source_ids=scope,
+                    params=params,
+                )
+            usage.append(
+                _usage(
+                    request.workspace_id, request.user_id, ai.embedder.model, embed_tokens, 0, UsageKind.embed
+                )
             )
-        usage.append(
-            _usage(request.workspace_id, request.user_id, ai.embedder.model, embed_tokens, 0, UsageKind.embed)
-        )
         web: list[WebItem] | None = None
         if web_task is not None:
             if not web_task.done():
-                yield AnswerEvent("status", {"stage": "web", "passages": len(items)})
+                yield AnswerEvent("status", {"stage": "web", "passages": None if general else len(items)})
             found = await web_task
             web = web_items(found, first_marker=max((i.marker for i in items), default=0) + 1)
         yield AnswerEvent(
             "status",
-            {"stage": "writing", "passages": len(items), "web_pages": len(web) if web is not None else None},
+            {
+                "stage": "writing",
+                "passages": None if general else len(items),
+                "web_pages": len(web) if web is not None else None,
+            },
         )
         candidates = [citation_payload(i) for i in items] + [web_citation_payload(w) for w in web or []]
         yield AnswerEvent(
-            "retrieval", {"query": query, "candidates": candidates, "web_search": web is not None}
+            "retrieval",
+            {"query": query, "candidates": candidates, "web_search": web is not None, "general": general},
         )
 
         result = StreamResult()
-        async for delta in ai.chat.stream(
-            answer_messages(question, items, history, web=web, style=style), result
-        ):
+        messages = (
+            general_messages(question, history, web=web, style=style)
+            if general
+            else answer_messages(question, items, history, web=web, style=style)
+        )
+        async for delta in ai.chat.stream(messages, result):
             yield AnswerEvent("token", {"text": delta})
         answer = tidy_dashes(normalize_markers(result.text.strip()))
         citations = resolve_all_citations(answer, items, web or [], await _page_starts(sessionmaker, items))
@@ -428,6 +447,26 @@ async def answer_stream(
         log.exception("answer_failed", conversation_id=str(request.conversation_id))
         await _save_usage(sessionmaker, usage)
         yield AnswerEvent("error", {"message": "Something went wrong while answering. Please try again."})
+
+
+async def _needs_web(ai: AIServices, query: str, request: AnswerRequest, usage: list[UsageEvent]) -> bool:
+    """Whether a general-chat question needs current information from the web."""
+    try:
+        # Reasoning models spend tokens thinking before the YES/NO, so leave room.
+        result = await ai.fast.complete(needs_web_messages(query), max_tokens=120)
+    except Exception:
+        return False
+    usage.append(
+        _usage(
+            request.workspace_id,
+            request.user_id,
+            result.model,
+            result.tokens_in,
+            result.tokens_out,
+            UsageKind.chat,
+        )
+    )
+    return result.text.strip().upper().startswith("Y")
 
 
 async def _followups(

@@ -2,10 +2,10 @@
 
 import { Fade, Fades } from "@animate-ui/react/primitives/effects/fade";
 import { GradientText } from "@animate-ui/react/primitives/texts/gradient";
-import { UploadCloud } from "lucide-react";
+import { Library } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { LogoMark } from "@/components/brand/logo";
@@ -31,6 +31,11 @@ export function NewChat() {
   const suggestions = useSuggestedQuestions(workspace.id);
   const ready = useReadySources(workspace.id);
   const noSources = ready.data?.length === 0;
+  // With no sources yet, start in general chat rather than blocking.
+  useEffect(() => {
+    if (noSources && !sourceParam) setScope([]);
+  }, [noSources, sourceParam]);
+  const general = scope !== null && scope.length === 0;
 
   async function start(content: string) {
     try {
@@ -49,23 +54,24 @@ export function NewChat() {
       <Fade className="text-center">
         <LogoMark className="mx-auto mb-4 size-12" />
         <h1 className="text-2xl font-semibold tracking-tight">
-          Ask your <GradientText text="sources" />
+          {general ? (
+            <>
+              Ask <GradientText text="anything" />
+            </>
+          ) : (
+            <>
+              Ask your <GradientText text="sources" />
+            </>
+          )}
         </h1>
         <p className="text-muted-foreground mt-2 text-sm">
-          Answers come only from your workspace&apos;s sources, with citations you can check.
+          {general
+            ? "General chat: answers from the AI's own knowledge, with web search for current facts."
+            : "Answers come only from your workspace's sources, with citations you can check."}
         </p>
       </Fade>
 
-      {noSources ? (
-        <div className="grid place-items-center gap-3 rounded-xl border border-dashed p-8 text-center">
-          <UploadCloud className="text-muted-foreground size-8" aria-hidden />
-          <p className="text-sm">Add a document, web page or video first.</p>
-          <Button asChild>
-            <Link href={`/w/${workspace.id}/sources`}>Go to Sources</Link>
-          </Button>
-        </div>
-      ) : (
-        <>
+      <>
           <Composer
             autoFocus
             initialValue={params.get("q") ?? ""}
@@ -108,8 +114,16 @@ export function NewChat() {
               </section>
             )
           )}
-        </>
-      )}
+          {noSources && (
+            <div className="text-muted-foreground flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-sm">
+              <Library className="size-4" aria-hidden />
+              Add documents to get answers grounded in your own sources.
+              <Button asChild variant="link" className="h-auto p-0">
+                <Link href={`/w/${workspace.id}/sources`}>Go to Sources</Link>
+              </Button>
+            </div>
+          )}
+      </>
     </div>
   );
 }

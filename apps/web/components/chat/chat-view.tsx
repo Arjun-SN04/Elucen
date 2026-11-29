@@ -80,6 +80,7 @@ export function ChatView({ conversationId }: { conversationId: string }) {
   }
 
   const data = conversation.data;
+  const isGeneral = data.source_ids !== null && data.source_ids.length === 0;
   const lastAssistant = [...visible].reverse().find((m) => m.role === "assistant");
 
   return (
@@ -142,7 +143,7 @@ export function ChatView({ conversationId }: { conversationId: string }) {
                   content={pending.text}
                   citations={pending.citations ?? pending.candidates}
                   streaming={pending.status !== "done"}
-                  status={pendingStatusText(pending)}
+                  status={pendingStatusText(pending, isGeneral)}
                   suggestions={pending.status === "done" ? pending.suggestions : undefined}
                   onAsk={pending.status === "done" ? (q) => void send(q, web.enabled) : undefined}
                 />
@@ -170,9 +171,11 @@ export function ChatView({ conversationId }: { conversationId: string }) {
           }
         />
         <p className="text-muted-foreground mt-2 text-center text-xs">
-          {web.enabled
-            ? "Answers come from your sources and the web. Check the citations for anything important."
-            : "Answers come from your sources. Check the citations for anything important."}
+          {isGeneral
+            ? "General chat: answers use the AI's own knowledge, and the web for current facts. Check anything important."
+            : web.enabled
+              ? "Answers come from your sources and the web. Check the citations for anything important."
+              : "Answers come from your sources. Check the citations for anything important."}
         </p>
       </div>
     </div>
