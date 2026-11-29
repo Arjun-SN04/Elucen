@@ -19,6 +19,7 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from dotenv import dotenv_values
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncConnection,
     AsyncEngine,
@@ -30,9 +31,13 @@ from sqlalchemy.ext.asyncio import (
 import app.db.models  # noqa: F401
 from app.core.config import Settings
 from app.core.email import OutgoingEmail
+from app.core.events import MemoryEventBus
+from app.core.jobs import RecordingJobQueue
+from app.core.ratelimit import MemoryRateLimiter
 from app.core.security import JWKSVerifier
 from app.db.base import Base
 from app.db.models import Role, UserProfile, WorkspaceMember
+from app.llm.services import AIServices, build_ai_services
 from app.main import create_app
 
 ISSUER = "http://auth.test"
@@ -111,6 +116,31 @@ class TokenFactory:
         return {"Authorization": f"Bearer {self.make(user, **kwargs)}"}
 
 
+class FakeStorage:
+    """In-memory object storage. Tests "upload" by writing to `objects`."""
+
+    def __init__(self) -> None:
+        self.objects: dict[str, bytes] = {}
+        self.deleted: list[str] = []
+
+    async def presigned_put(self, key: str, *, content_type: str, content_length: int) -> str:
+        return f"http://storage.test/{key}?put&type={content_type}&length={content_length}"
+
+    async def presigned_get(self, key: str, *, filename: str | None = None) -> str:
+        return f"http://storage.test/{key}?get"
+
+    async def get(self, key: str) -> bytes:
+        return self.objects[key]
+
+    async def size(self, key: str) -> int | None:
+        data = self.objects.get(key)
+        return None if data is None else len(data)
+
+    async def delete(self, key: str) -> None:
+        self.deleted.append(key)
+        self.objects.pop(key, None)
+
+
 class FakeEmailSender:
     def __init__(self) -> None:
         self.sent: list[OutgoingEmail] = []
@@ -123,6 +153,7 @@ class FakeEmailSender:
 async def engine() -> AsyncIterator[AsyncEngine]:
     eng = create_async_engine(TEST_DATABASE_URL)
     async with eng.begin() as conn:
+        await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
     yield eng
@@ -169,6 +200,26 @@ def emails() -> FakeEmailSender:
 
 
 @pytest.fixture
+def storage() -> FakeStorage:
+    return FakeStorage()
+
+
+@pytest.fixture
+def jobs() -> RecordingJobQueue:
+    return RecordingJobQueue()
+
+
+@pytest.fixture
+def events() -> MemoryEventBus:
+    return MemoryEventBus()
+
+
+@pytest.fixture
+def ai() -> AIServices:
+    return build_ai_services(Settings(llm_fake=True))
+
+
+@pytest.fixture
 def settings_overrides() -> dict[str, Any]:
     """Extra Settings fields; override with `@pytest.mark.parametrize("settings_overrides", [...])`."""
     return {}
@@ -179,6 +230,10 @@ async def client(
     sessionmaker: async_sessionmaker[AsyncSession],
     jwks: FakeJWKS,
     emails: FakeEmailSender,
+    storage: FakeStorage,
+    jobs: RecordingJobQueue,
+    events: MemoryEventBus,
+    ai: AIServices,
     settings_overrides: dict[str, Any],
 ) -> AsyncIterator[httpx.AsyncClient]:
     settings = Settings(
@@ -197,6 +252,11 @@ async def client(
         jwks, issuer=ISSUER, audience=AUDIENCE, min_refetch_seconds=0
     )
     application.state.email_sender = emails
+    application.state.storage = storage
+    application.state.job_queue = jobs
+    application.state.event_bus = events
+    application.state.ai = ai
+    application.state.rate_limiter = MemoryRateLimiter()
     transport = httpx.ASGITransport(app=application, raise_app_exceptions=False)
     async with httpx.AsyncClient(transport=transport, base_url="http://api.test/v1") as c:
         yield c

@@ -1,17 +1,23 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import redis.asyncio as aioredis
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import Settings, get_settings
 from app.core.email import SmtpEmailSender
 from app.core.errors import install_error_handlers
+from app.core.events import RedisEventBus
+from app.core.jobs import CeleryJobQueue
 from app.core.logging import RequestContextMiddleware, configure_logging
+from app.core.ratelimit import RedisRateLimiter
 from app.core.security import JWKSVerifier, http_jwks_fetcher
 from app.db.session import create_engine, create_sessionmaker
-from app.routers import health, invitations, me, members, workspaces
+from app.llm.services import build_ai_services
+from app.routers import conversations, health, invitations, me, members, sources, workspaces
 from app.schemas.common import ErrorResponse
+from app.storage.s3 import S3Storage
 
 API_PREFIX = "/v1"
 
@@ -34,7 +40,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             leeway_seconds=settings.auth_clock_leeway_seconds,
         )
         app.state.email_sender = SmtpEmailSender(settings)
+        redis = aioredis.from_url(settings.redis_url)
+        app.state.redis = redis
+        app.state.event_bus = RedisEventBus(redis)
+        app.state.rate_limiter = RedisRateLimiter(redis)
+        app.state.storage = S3Storage(settings)
+        app.state.job_queue = CeleryJobQueue()
+        app.state.ai = build_ai_services(settings)
         yield
+        await redis.aclose()
         await engine.dispose()
 
     app = FastAPI(
@@ -48,6 +62,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             403: {"model": ErrorResponse, "description": "Forbidden"},
             404: {"model": ErrorResponse, "description": "Not found"},
             422: {"model": ErrorResponse, "description": "Validation error"},
+            429: {"model": ErrorResponse, "description": "Rate limited"},
         },
     )
     app.state.settings = settings
@@ -63,7 +78,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.add_middleware(RequestContextMiddleware)
 
-    for router in (health.router, me.router, workspaces.router, members.router, invitations.router):
+    for router in (
+        health.router,
+        me.router,
+        workspaces.router,
+        members.router,
+        invitations.router,
+        sources.router,
+        conversations.router,
+    ):
         app.include_router(router, prefix=API_PREFIX)
     return app
 

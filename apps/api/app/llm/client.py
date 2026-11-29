@@ -1,0 +1,229 @@
+"""Chat completion over LiteLLM with a fallback chain, plus a deterministic fake.
+
+Fallback happens only before the first token is produced; once an answer has started
+streaming, an error ends it (switching models mid-answer would produce a garbled reply).
+"""
+
+import re
+from collections.abc import AsyncIterator
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+import litellm
+import structlog
+
+from app.llm.models import api_key_for
+
+log = structlog.get_logger(__name__)
+
+litellm.suppress_debug_info = True
+litellm.drop_params = True  # ignore params a provider doesn't support instead of failing
+
+
+class LLMError(Exception):
+    """Every configured model failed. The message is safe to show to users."""
+
+
+@dataclass
+class ChatMessage:
+    role: str
+    content: str
+
+    def to_dict(self) -> dict[str, str]:
+        return {"role": self.role, "content": self.content}
+
+
+@dataclass
+class StreamResult:
+    """Filled in while streaming; read after the stream ends."""
+
+    model: str = ""
+    tokens_in: int = 0
+    tokens_out: int = 0
+    text_parts: list[str] = field(default_factory=list)
+
+    @property
+    def text(self) -> str:
+        return "".join(self.text_parts)
+
+
+class ChatModel(Protocol):
+    def stream(
+        self, messages: list[ChatMessage], result: StreamResult, *, max_tokens: int = 1500
+    ) -> AsyncIterator[str]: ...
+
+    async def complete(self, messages: list[ChatMessage], *, max_tokens: int = 400) -> StreamResult: ...
+
+
+class LiteLLMChat:
+    def __init__(self, models: list[str], *, api_keys: dict[str, str], temperature: float = 0.2) -> None:
+        if not models:
+            raise ValueError("At least one chat model is required.")
+        self.models = models
+        self._keys = api_keys
+        self._temperature = temperature
+
+    def _kwargs(self, model: str, messages: list[ChatMessage], max_tokens: int) -> dict[str, Any]:
+        kwargs: dict[str, Any] = {
+            "model": model,
+            "messages": [m.to_dict() for m in messages],
+            "temperature": self._temperature,
+            "max_tokens": max_tokens,
+            "timeout": 60,
+        }
+        key = api_key_for(model, self._keys)
+        if key:
+            kwargs["api_key"] = key
+        return kwargs
+
+    async def stream(
+        self, messages: list[ChatMessage], result: StreamResult, *, max_tokens: int = 1500
+    ) -> AsyncIterator[str]:
+        last_error: Exception | None = None
+        for model in self.models:
+            started = False
+            try:
+                response = await litellm.acompletion(
+                    **self._kwargs(model, messages, max_tokens),
+                    stream=True,
+                    stream_options={"include_usage": True},
+                )
+                result.model = model
+                async for chunk in response:
+                    usage = getattr(chunk, "usage", None)
+                    if usage:
+                        result.tokens_in = int(getattr(usage, "prompt_tokens", 0) or 0)
+                        result.tokens_out = int(getattr(usage, "completion_tokens", 0) or 0)
+                    choices = getattr(chunk, "choices", None) or []
+                    delta = choices[0].delta.content if choices and choices[0].delta else None
+                    if delta:
+                        started = True
+                        result.text_parts.append(delta)
+                        yield delta
+                return
+            except Exception as exc:  # any provider error: try the next model
+                if started:
+                    log.warning("llm_stream_interrupted", model=model, error=str(exc))
+                    raise LLMError("The answer was interrupted. Try regenerating it.") from exc
+                log.warning("llm_fallback", model=model, error=str(exc))
+                last_error = exc
+        raise LLMError("The AI model is unavailable right now. Please try again.") from last_error
+
+    async def complete(self, messages: list[ChatMessage], *, max_tokens: int = 400) -> StreamResult:
+        last_error: Exception | None = None
+        for model in self.models:
+            try:
+                response = await litellm.acompletion(**self._kwargs(model, messages, max_tokens))
+            except Exception as exc:  # any provider error: try the next model
+                log.warning("llm_fallback", model=model, error=str(exc))
+                last_error = exc
+                continue
+            usage = getattr(response, "usage", None)
+            content = response.choices[0].message.content or ""
+            return StreamResult(
+                model=model,
+                tokens_in=int(getattr(usage, "prompt_tokens", 0) or 0),
+                tokens_out=int(getattr(usage, "completion_tokens", 0) or 0),
+                text_parts=[content],
+            )
+        raise LLMError("The AI model is unavailable right now. Please try again.") from last_error
+
+
+# ---------------------------------------------------------------------------- fake
+
+
+_CONTEXT_ITEM = re.compile(r"<source id=\"(\d+)\"[^>]*>\n(.*?)\n</source>", re.DOTALL)
+_WORD = re.compile(r"[a-z0-9]+")
+_STOP = frozenset(
+    [
+        "a",
+        "an",
+        "and",
+        "are",
+        "as",
+        "at",
+        "be",
+        "by",
+        "for",
+        "from",
+        "in",
+        "is",
+        "it",
+        "of",
+        "on",
+        "or",
+        "that",
+        "the",
+        "this",
+        "to",
+        "was",
+        "what",
+        "with",
+    ]
+)
+
+
+def _stem(word: str) -> str:
+    # Crude stemming by truncation; words with digits (ids, years) are kept whole.
+    return word if any(ch.isdigit() for ch in word) else word[:6]
+
+
+def _words(text: str) -> set[str]:
+    return {_stem(w) for w in _WORD.findall(text.lower()) if w not in _STOP}
+
+
+class FakeChat:
+    """Deterministic model for tests and `LLM_FAKE=true`.
+
+    Answers with the context sentence that shares the most words with the question and
+    cites it, or says it couldn't find the answer when nothing overlaps.
+    """
+
+    model = "fake/chat"
+
+    def _answer(self, messages: list[ChatMessage]) -> str:
+        system = "\n".join(m.content for m in messages if m.role == "system")
+        if "standalone question" in system:
+            return messages[-1].content.rsplit("Follow-up question:", 1)[-1].strip()
+        if "starter questions" in system:
+            return "What is this source about?\nWhat are the key points?\nWhat conclusions does it reach?"
+        question = messages[-1].content
+        q_words = _words(question.rsplit("Question:", 1)[-1])
+        sentences = [
+            (marker, sentence.strip(), _words(sentence))
+            for marker, body in _CONTEXT_ITEM.findall(question)
+            for sentence in re.split(r"(?<=[.!?])\s+", body)
+        ]
+        # Rare words count more (a crude IDF), so "Marker007" beats "page".
+        frequency: dict[str, int] = {}
+        for _, _, words in sentences:
+            for word in words:
+                frequency[word] = frequency.get(word, 0) + 1
+        best: tuple[float, str, str] = (0.0, "", "")
+        for marker, sentence, words in sentences:
+            score = sum(1.0 / frequency[w] for w in q_words & words)
+            if score > best[0]:
+                best = (score, marker, sentence)
+        if best[0] == 0:
+            return "I couldn't find this in your sources. Try adding a source that covers this topic."
+        return f"According to your sources, {best[2]} [{best[1]}]"
+
+    async def stream(
+        self, messages: list[ChatMessage], result: StreamResult, *, max_tokens: int = 1500
+    ) -> AsyncIterator[str]:
+        result.model = self.model
+        answer = self._answer(messages)
+        result.tokens_in = sum(len(m.content.split()) for m in messages)
+        for piece in re.findall(r"\S+\s*", answer):
+            result.text_parts.append(piece)
+            result.tokens_out += 1
+            yield piece
+
+    async def complete(self, messages: list[ChatMessage], *, max_tokens: int = 400) -> StreamResult:
+        answer = self._answer(messages)
+        return StreamResult(
+            model=self.model,
+            tokens_in=sum(len(m.content.split()) for m in messages),
+            tokens_out=len(answer.split()),
+            text_parts=[answer],
+        )

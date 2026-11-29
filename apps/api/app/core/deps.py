@@ -12,14 +12,19 @@ from typing import Annotated
 
 from fastapi import Depends, Path, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
 from app.core.email import EmailSender
 from app.core.errors import Forbidden, NotAuthenticated, NotFound
+from app.core.events import EventBus
+from app.core.jobs import JobQueue
+from app.core.ratelimit import RateLimiter
 from app.core.security import AuthUser, JWKSVerifier
 from app.db.models import Role, Workspace
+from app.llm.services import AIServices
 from app.services.workspaces import get_membership
+from app.storage.s3 import ObjectStorage
 
 _bearer = HTTPBearer(auto_error=False, description="Better Auth JWT")
 
@@ -75,6 +80,9 @@ def require_role(minimum: Role) -> Callable[..., Awaitable[WorkspaceContext]]:
         session: SessionDep,
     ) -> WorkspaceContext:
         membership = await get_membership(session, workspace_id, user.id)
+        # End the read transaction now so the connection goes back to the pool; otherwise a
+        # streaming response would keep it idle in a transaction for the whole stream.
+        await session.commit()
         if membership is None:
             raise NotFound("Workspace not found.")
         if not membership.role.at_least(minimum):
@@ -88,3 +96,41 @@ ViewerCtx = Annotated[WorkspaceContext, Depends(require_role(Role.viewer))]
 EditorCtx = Annotated[WorkspaceContext, Depends(require_role(Role.editor))]
 AdminCtx = Annotated[WorkspaceContext, Depends(require_role(Role.admin))]
 OwnerCtx = Annotated[WorkspaceContext, Depends(require_role(Role.owner))]
+
+
+def get_storage(request: Request) -> ObjectStorage:
+    storage: ObjectStorage = request.app.state.storage
+    return storage
+
+
+def get_job_queue(request: Request) -> JobQueue:
+    queue: JobQueue = request.app.state.job_queue
+    return queue
+
+
+def get_event_bus(request: Request) -> EventBus:
+    bus: EventBus = request.app.state.event_bus
+    return bus
+
+
+def get_ai(request: Request) -> AIServices:
+    ai: AIServices = request.app.state.ai
+    return ai
+
+
+def get_rate_limiter(request: Request) -> RateLimiter:
+    limiter: RateLimiter = request.app.state.rate_limiter
+    return limiter
+
+
+def get_sessionmaker(request: Request) -> async_sessionmaker[AsyncSession]:
+    maker: async_sessionmaker[AsyncSession] = request.app.state.sessionmaker
+    return maker
+
+
+StorageDep = Annotated[ObjectStorage, Depends(get_storage)]
+JobQueueDep = Annotated[JobQueue, Depends(get_job_queue)]
+EventBusDep = Annotated[EventBus, Depends(get_event_bus)]
+AIDep = Annotated[AIServices, Depends(get_ai)]
+RateLimiterDep = Annotated[RateLimiter, Depends(get_rate_limiter)]
+SessionmakerDep = Annotated[async_sessionmaker[AsyncSession], Depends(get_sessionmaker)]

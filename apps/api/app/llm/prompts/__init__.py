@@ -1,0 +1,15 @@
+"""Versioned prompt files. Changing a prompt means adding a new `_vN` file and pointing to it."""
+
+from functools import cache
+from pathlib import Path
+
+_DIR = Path(__file__).parent
+
+ANSWER = "answer_v1"
+CONDENSE = "condense_v1"
+SUGGEST = "suggest_v1"
+
+
+@cache
+def load_prompt(name: str) -> str:
+    return (_DIR / f"{name}.md").read_text(encoding="utf-8").strip()

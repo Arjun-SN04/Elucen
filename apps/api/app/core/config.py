@@ -43,6 +43,44 @@ class Settings(BaseSettings):
 
     invitation_ttl_hours: int = Field(default=168, ge=1)
 
+    redis_url: str = "redis://localhost:6379/0"
+
+    # Object storage: MinIO locally, Cloudflare R2 in production (S3-compatible).
+    s3_endpoint_url: str = "http://localhost:9000"
+    # Endpoint the browser uses for presigned URLs; defaults to s3_endpoint_url. Differs inside
+    # Docker, where the API reaches MinIO as http://minio:9000 but the browser needs localhost.
+    s3_public_endpoint_url: str = ""
+    s3_access_key_id: str = ""
+    s3_secret_access_key: str = ""
+    s3_bucket: str = "elucen"
+    s3_region: str = "us-east-1"
+    max_upload_mb: int = Field(default=50, ge=1)
+    presigned_url_ttl_seconds: int = Field(default=900, ge=60)
+
+    # AI providers (LiteLLM). Model names use LiteLLM's "provider/model" form.
+    gemini_api_key: str = ""
+    openai_api_key: str = ""
+    groq_api_key: str = ""
+    anthropic_api_key: str = ""
+    cohere_api_key: str = ""
+    embedding_model: str = "gemini/gemini-embedding-2"
+    embedding_batch_size: int = Field(default=64, ge=1, le=250)
+    chat_model_primary: str = "groq/openai/gpt-oss-120b"
+    # Comma-separated, tried in order when the primary model fails.
+    chat_model_fallbacks: str = "gemini/gemini-3.5-flash-lite"
+    fast_model: str = "groq/llama-3.1-8b-instant"
+    rerank_model: str = "cohere/rerank-v3.5"
+    # Deterministic fake embeddings and answers, for tests, CI and running without API keys.
+    llm_fake: bool = False
+
+    # Retrieval (see docs/RAG.md).
+    retrieval_candidates: int = Field(default=40, ge=1)
+    rerank_top_n: int = Field(default=20, ge=1)
+    context_chunks: int = Field(default=8, ge=1)
+    context_token_budget: int = Field(default=6000, ge=500)
+
+    chat_rate_limit_per_minute: int = Field(default=20, ge=1)
+
     # Development switch, shared with apps/web. When false, sign-up doesn't need an emailed link
     # and unverified users can accept invitations. Refused in production.
     require_email_verification: bool = True
@@ -51,7 +89,18 @@ class Settings(BaseSettings):
     def _verification_required_in_production(self) -> "Settings":
         if self.is_production and not self.require_email_verification:
             raise ValueError("REQUIRE_EMAIL_VERIFICATION can't be false in production.")
+        if self.is_production and self.llm_fake:
+            raise ValueError("LLM_FAKE can't be true in production.")
         return self
+
+    @property
+    def chat_models(self) -> list[str]:
+        fallbacks = [m.strip() for m in self.chat_model_fallbacks.split(",") if m.strip()]
+        return [self.chat_model_primary, *fallbacks]
+
+    @property
+    def max_upload_bytes(self) -> int:
+        return self.max_upload_mb * 1024 * 1024
 
     @property
     def is_production(self) -> bool:
