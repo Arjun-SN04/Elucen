@@ -13,6 +13,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 import jwt
@@ -48,6 +49,14 @@ TEST_DATABASE_URL = (
     or (dotenv_values(_ROOT_ENV).get("TEST_DATABASE_URL") if _ROOT_ENV.exists() else None)
     or "postgresql+asyncpg://elucen:elucen@localhost:5432/elucen_test"
 )
+
+# The tests drop and recreate every table. Never let that happen to a cloud database.
+_TEST_HOST = (urlsplit(TEST_DATABASE_URL).hostname or "").lower()
+if _TEST_HOST not in {"localhost", "127.0.0.1", "::1", "postgres"}:
+    raise RuntimeError(
+        f"TEST_DATABASE_URL points at {_TEST_HOST!r}. The tests wipe their database, so they only run "
+        "against a local Postgres (localhost or the compose 'postgres' service)."
+    )
 
 
 class SigningKey:

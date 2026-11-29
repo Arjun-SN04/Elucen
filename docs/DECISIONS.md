@@ -170,3 +170,12 @@ Short records of non-obvious choices: what, why, and what else was considered. N
 ### D36. No dash-joined clauses in answers; plain heading names
 - Answer prompt v3 asks for commas, colons, parentheses or separate sentences instead of em/en dashes joining clauses. As a safety net, both the API (before saving) and the web app (while streaming) turn such dashes into commas. Number ranges like "2017–2021" or "pp. 3–4" keep their dash.
 - Markdown emphasis is removed from heading names when importing (`*Black Clover*` → `Black Clover`), and from older sources' heading paths when they're displayed.
+
+### D37. Local development can use the cloud services (same as production)
+- **What:** `infra/docker-compose.cloud.yml` layers on the dev Compose file. api, worker and web still run locally with hot reload, but Postgres, Redis, file storage and email come from the production services in `infra/prod.env` (Neon, Redis Cloud, Backblaze B2, Gmail). The local postgres/redis/minio/mailpit containers aren't started. The project owner's local `service.sh` (git-ignored) uses this mode when `infra/prod.env` exists, and `--local` switches back.
+- **Why:** the project owner prefers one set of services over local containers.
+- **Trade-offs, accepted by the owner:**
+  - Local testing reads and writes production data, and local and server workers share one Redis job queue.
+  - The services are in Frankfurt, so from the owner's machine processing a PDF took ~40 s (≈5 s locally) and pages are slower.
+  - It saves only ~150 MB of RAM; the big consumer is the web dev server.
+- **Safety:** only the data-service settings (`DATABASE_URL`, `REDIS_URL`, `S3_*`, `SMTP_*`) are taken from `prod.env`; the site URLs stay `localhost`. The API tests drop all tables, so `make test-api` starts the local Postgres container, and `conftest.py` refuses any `TEST_DATABASE_URL` that isn't a local host.

@@ -1,0 +1,37 @@
+# Local development against the cloud services instead of local containers.
+# Used by `./service.sh start` (or: make up-cloud). It layers on docker-compose.yml:
+# api, worker and web keep running locally, but Postgres, Redis, file storage and email
+# come from the CLOUD_* variables, which service.sh reads from infra/prod.env. The local
+# postgres/redis/minio/mailpit containers aren't started.
+#
+# This uses the same database, Redis, bucket and mailbox as production (D37).
+
+x-cloud-data: &cloud-data
+  DATABASE_URL: ${CLOUD_DATABASE_URL:?set DATABASE_URL in infra/prod.env}
+  DATABASE_POOLED: ${CLOUD_DATABASE_POOLED:-}
+  REDIS_URL: ${CLOUD_REDIS_URL:?set REDIS_URL in infra/prod.env}
+  S3_ENDPOINT_URL: ${CLOUD_S3_ENDPOINT_URL:?set S3_ENDPOINT_URL in infra/prod.env}
+  S3_PUBLIC_ENDPOINT_URL: ${CLOUD_S3_PUBLIC_ENDPOINT_URL:?set S3_PUBLIC_ENDPOINT_URL in infra/prod.env}
+  S3_ACCESS_KEY_ID: ${CLOUD_S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID in infra/prod.env}
+  S3_SECRET_ACCESS_KEY: ${CLOUD_S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY in infra/prod.env}
+  S3_BUCKET: ${CLOUD_S3_BUCKET:?set S3_BUCKET in infra/prod.env}
+  S3_REGION: ${CLOUD_S3_REGION:-auto}
+  SMTP_HOST: ${CLOUD_SMTP_HOST:?set SMTP_HOST in infra/prod.env}
+  SMTP_PORT: ${CLOUD_SMTP_PORT:-587}
+  SMTP_USER: ${CLOUD_SMTP_USER:-}
+  SMTP_PASSWORD: ${CLOUD_SMTP_PASSWORD:-}
+  SMTP_FROM: ${CLOUD_SMTP_FROM:-}
+  SMTP_STARTTLS: ${CLOUD_SMTP_STARTTLS:-true}
+
+services:
+  api:
+    environment: *cloud-data
+    depends_on: !reset {}
+
+  worker:
+    environment: *cloud-data
+    depends_on: !reset {}
+
+  web:
+    environment: *cloud-data
+    depends_on: !reset {}

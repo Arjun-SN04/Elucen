@@ -56,7 +56,10 @@ seed: ## Create a demo user + workspace (needs the API running)
 
 test: test-api test-web ## Run all unit/integration tests
 
-test-api: ## API tests (needs Postgres; uses TEST_DATABASE_URL)
+test-api: ## API tests (starts the local test Postgres; never uses the cloud database)
+	@# The tests drop and recreate every table, so they only ever run against the local
+	@# Postgres container's elucen_test database, even when the app itself uses Neon.
+	$(COMPOSE) up -d --wait postgres
 	$(API) uv run pytest
 
 test-web: ## Web unit tests (Vitest)
