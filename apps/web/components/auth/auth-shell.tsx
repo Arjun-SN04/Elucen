@@ -37,18 +37,17 @@ export function AuthShell({ children }: { children: ReactNode }) {
           sizes="55vw"
           className="object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/70 to-zinc-950/30" aria-hidden />
-        <div className="absolute inset-0 bg-gradient-to-br from-indigo-950/40 via-transparent to-fuchsia-950/30" aria-hidden />
+        <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/75 to-zinc-950/20" aria-hidden />
         <div className="relative z-10 flex h-full flex-col justify-end p-12 xl:p-16">
-          <p className="text-sm font-medium text-violet-200">Your knowledge, verified</p>
+          <p className="text-sm font-medium text-zinc-400">Elucen</p>
           <h2 className="mt-3 max-w-md text-4xl leading-tight font-semibold tracking-tight">
             Ask questions. Get answers you can check.
           </h2>
           <ul className="mt-10 grid max-w-md gap-5">
             {POINTS.map(({ icon: Icon, title, text }) => (
               <li key={title} className="flex gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/10 ring-1 ring-white/20 backdrop-blur">
-                  <Icon className="size-4 text-violet-100" aria-hidden />
+                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-white/10 ring-1 ring-white/15">
+                  <Icon className="size-4 text-white" aria-hidden />
                 </span>
                 <span>
                   <span className="block text-sm font-medium">{title}</span>

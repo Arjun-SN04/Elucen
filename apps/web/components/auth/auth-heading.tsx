@@ -6,7 +6,7 @@ export function AuthHeading({ icon: Icon, title, children }: { icon?: LucideIcon
   return (
     <div className="mb-8 grid gap-2">
       {Icon && (
-        <span className="bg-primary/10 text-primary ring-primary/15 mb-2 grid size-11 place-items-center rounded-xl ring-1">
+        <span className="bg-muted mb-2 grid size-11 place-items-center rounded-lg border">
           <Icon className="size-5" aria-hidden />
         </span>
       )}
