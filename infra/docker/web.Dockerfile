@@ -23,15 +23,23 @@ CMD ["pnpm", "--filter", "web", "dev"]
 FROM deps AS build
 COPY packages packages
 COPY apps/web apps/web
-# Public (browser) config is inlined at build time.
+# Public (browser) config and the security headers (CSP) are fixed at build time.
 ARG NEXT_PUBLIC_API_URL=http://localhost:8000
-ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+ARG NEXT_PUBLIC_MAX_UPLOAD_MB=50
+ARG S3_PUBLIC_ENDPOINT_URL=http://localhost:9000
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
+    NEXT_PUBLIC_MAX_UPLOAD_MB=$NEXT_PUBLIC_MAX_UPLOAD_MB \
+    S3_PUBLIC_ENDPOINT_URL=$S3_PUBLIC_ENDPOINT_URL
 # Placeholders so route modules can be evaluated during the build; real values
 # are provided at runtime.
 RUN DATABASE_URL=postgresql://build:build@localhost:5432/build \
     BETTER_AUTH_SECRET=build-time-placeholder-secret \
     BETTER_AUTH_URL=http://localhost:3000 \
     pnpm --filter web build
+
+# One-shot job: create/upgrade Better Auth's tables (`docker compose run --rm web-migrate`).
+FROM build AS migrate
+CMD ["pnpm", "--filter", "web", "auth:migrate"]
 
 FROM node:24-alpine AS prod
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0

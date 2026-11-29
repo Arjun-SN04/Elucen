@@ -1,0 +1,30 @@
+# Elucen behind Caddy: automatic HTTPS (Let's Encrypt) for $DOMAIN.
+# The API is served under /v1 on the same origin as the web app.
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	@api path /v1/*
+	handle @api {
+		# Streams (chat answers, progress events) are flushed as they are produced.
+		reverse_proxy api:8000 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+
+	request_body {
+		max_size 2MB
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

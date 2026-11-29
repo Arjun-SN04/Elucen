@@ -1,0 +1,105 @@
+name: elucen-prod
+
+# Single-VM production deployment behind Caddy (HTTPS). See docs/DEPLOY.md.
+# Config comes from infra/prod.env (copy prod.env.example). Files are stored in
+# Cloudflare R2 (or any S3-compatible storage); Postgres and Redis run here.
+
+x-api: &api
+  build:
+    context: ..
+    dockerfile: infra/docker/api.Dockerfile
+    target: prod
+  env_file: prod.env
+  environment:
+    ENVIRONMENT: production
+    DATABASE_URL: postgresql+asyncpg://elucen:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in prod.env}@postgres:5432/elucen
+    REDIS_URL: redis://redis:6379/0
+    AUTH_JWKS_URL: http://web:3000/api/auth/jwks
+  restart: unless-stopped
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in prod.env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in prod.env}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+    depends_on: [web, api]
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: elucen
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in prod.env}
+      POSTGRES_DB: elucen
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U elucen -d elucen"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    <<: *api
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2 --proxy-headers --forwarded-allow-ips='*'"
+
+  worker:
+    <<: *api
+    command: celery -A app.worker.celery_app worker --loglevel=INFO --concurrency=2
+
+  web-migrate:
+    build:
+      context: ..
+      dockerfile: infra/docker/web.Dockerfile
+      target: migrate
+    env_file: prod.env
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql://elucen:${POSTGRES_PASSWORD}@postgres:5432/elucen
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  web:
+    build:
+      context: ..
+      dockerfile: infra/docker/web.Dockerfile
+      target: prod
+      args:
+        NEXT_PUBLIC_API_URL: https://${DOMAIN}
+        S3_PUBLIC_ENDPOINT_URL: ${S3_PUBLIC_ENDPOINT_URL:?set S3_PUBLIC_ENDPOINT_URL in prod.env}
+        NEXT_PUBLIC_MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-50}
+    env_file: prod.env
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql://elucen:${POSTGRES_PASSWORD}@postgres:5432/elucen
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      web-migrate: { condition: service_completed_successfully }
+
+volumes:
+  pgdata:
+  redisdata:
+  caddy_data:
+  caddy_config:
