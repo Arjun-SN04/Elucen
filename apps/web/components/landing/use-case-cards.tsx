@@ -2,30 +2,29 @@ import Image from "next/image";
 
 const CASES = [
   {
-    photo: "/photos/use-legal.webp",
-    alt: "A fountain pen resting on a handwritten letter",
+    photo: "/photos/case-legal.webp",
+    alt: "A rubber stamp on an open legal document",
     title: "Policy and legal teams",
     text: "Find the clause, and see the page it's on.",
     tags: ["Contracts", "Policies"],
   },
   {
-    photo: "/photos/use-product.webp",
-    alt: "Yellow sticky notes and a marker on a white desk",
+    photo: "/photos/case-product.webp",
+    alt: "A design desk with wireframes, a phone mock-up and a laptop",
     title: "Product teams",
     text: "One place to ask about research, specs and decisions.",
     tags: ["Interviews", "Specs"],
   },
   {
-    photo: "/photos/use-research.webp",
-    alt: "Stacks of papers and books on a desk in sunlight",
+    photo: "/photos/case-research.webp",
+    alt: "A research methods book beside handwritten notes",
     title: "Researchers",
     text: "Trace every finding back to the paper it came from.",
     tags: ["Papers", "Talks"],
   },
   {
-    photo: "/photos/use-study.webp",
-    position: "center 78%",
-    alt: "A book and a cup of tea by a bright window",
+    photo: "/photos/case-study.webp",
+    alt: "Rows of seats in an empty lecture hall",
     title: "Students",
     text: "Study from your own readings and recorded lectures.",
     tags: ["Readings", "Lectures"],
