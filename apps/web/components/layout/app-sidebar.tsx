@@ -4,6 +4,7 @@ import { Home, Library, MessageSquare, Settings, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { LogoMark } from "@/components/brand/logo";
 import { UserMenu } from "@/components/layout/user-menu";
 import { WorkspaceSwitcher } from "@/components/layout/workspace-switcher";
 import {
@@ -35,6 +36,16 @@ export function AppSidebar() {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild tooltip="Elucen home" className="h-10 hover:bg-transparent active:bg-transparent">
+              <Link href="/" aria-label="Elucen home">
+                <LogoMark className="size-6 transition-transform duration-300 ease-out hover:scale-105" />
+                <span className="text-[15px] font-semibold tracking-tight">Elucen</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
         <WorkspaceSwitcher />
       </SidebarHeader>
       <SidebarContent>

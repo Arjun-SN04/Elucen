@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronsUpDown, LogOut, UserRound } from "lucide-react";
+import { ChevronsUpDown, CircleHelp, Globe, LogOut, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -57,6 +57,17 @@ export function UserMenu() {
             <DropdownMenuItem asChild>
               <Link href={`/w/${workspace.id}/account`}>
                 <UserRound className="size-4" aria-hidden /> Account settings
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link href="/">
+                <Globe className="size-4" aria-hidden /> Elucen home page
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/#faq">
+                <CircleHelp className="size-4" aria-hidden /> Help and FAQ
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />

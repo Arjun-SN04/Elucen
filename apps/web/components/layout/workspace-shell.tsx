@@ -1,6 +1,8 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 
 import { AppSidebar } from "@/components/layout/app-sidebar";
@@ -54,7 +56,7 @@ export function WorkspaceShell({ workspaceId, children }: { workspaceId: string;
           <header className="bg-background/80 sticky top-0 z-10 flex h-12 items-center gap-2 border-b px-3 backdrop-blur">
             <SidebarTrigger aria-label="Toggle sidebar" />
             <Separator orientation="vertical" className="mr-1 h-4" />
-            <span className="truncate text-sm font-medium">{workspace.data.name}</span>
+            <WorkspaceBreadcrumb workspaceId={workspace.data.id} name={workspace.data.name} />
             <div className="ml-auto">
               <ThemeToggle />
             </div>
@@ -71,4 +73,38 @@ export function WorkspaceShell({ workspaceId, children }: { workspaceId: string;
 function WorkspaceEvents({ workspaceId }: { workspaceId: string }) {
   useWorkspaceEvents(workspaceId);
   return null;
+}
+
+const PAGE_NAMES: [suffix: string, label: string][] = [
+  ["/settings/members", "Members"],
+  ["/settings", "Settings"],
+  ["/account", "Account"],
+  ["/sources", "Sources"],
+  ["/chat", "Chat"],
+];
+
+/** "Workspace › Page" in the top bar; the workspace name links back to the workspace home. */
+function WorkspaceBreadcrumb({ workspaceId, name }: { workspaceId: string; name: string }) {
+  const pathname = usePathname();
+  const rest = pathname.slice(`/w/${workspaceId}`.length);
+  const page = PAGE_NAMES.find(([suffix]) => rest === suffix || rest.startsWith(`${suffix}/`))?.[1];
+  return (
+    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
+      {page ? (
+        <>
+          <Link href={`/w/${workspaceId}`} className="text-muted-foreground hover:text-foreground truncate transition-colors">
+            {name}
+          </Link>
+          <ChevronRight className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+          <span className="truncate font-medium" aria-current="page">
+            {page}
+          </span>
+        </>
+      ) : (
+        <span className="truncate font-medium" aria-current="page">
+          {name}
+        </span>
+      )}
+    </nav>
+  );
 }
