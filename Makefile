@@ -2,7 +2,8 @@
 # Config comes from the repo-root .env (copy .env.example); each app loads it itself.
 
 SHELL := /bin/bash
-COMPOSE := docker compose -f infra/docker-compose.yml
+# Compose would otherwise look for .env next to the compose file (infra/), not the repo root.
+COMPOSE := docker compose -f infra/docker-compose.yml $(if $(wildcard .env),--env-file .env)
 API := cd apps/api &&
 
 .DEFAULT_GOAL := help
