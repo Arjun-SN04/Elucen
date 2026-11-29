@@ -68,3 +68,6 @@ export function unwrap<T>(result: { data?: T; error?: unknown; response: Respons
   }
   return result.data as T;
 }
+
+export { openStream, parseEventStream, StreamError } from "./sse";
+export type { AnswerEvent, Citation, RawEvent, StreamOptions, WorkspaceEvent } from "./sse";
