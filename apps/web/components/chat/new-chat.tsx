@@ -2,12 +2,13 @@
 
 import { Fade, Fades } from "@animate-ui/react/primitives/effects/fade";
 import { GradientText } from "@animate-ui/react/primitives/texts/gradient";
-import { Sparkles, UploadCloud } from "lucide-react";
+import { UploadCloud } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { LogoMark } from "@/components/brand/logo";
 import { Composer } from "@/components/chat/composer";
 import { ScopePicker } from "@/components/chat/scope-picker";
 import { Button } from "@/components/ui/button";
@@ -45,9 +46,7 @@ export function NewChat() {
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-8 p-6">
       <Fade className="text-center">
-        <div className="from-primary/20 to-primary/5 ring-primary/15 mx-auto mb-4 grid size-12 place-items-center rounded-2xl bg-linear-to-br ring-1">
-          <Sparkles className="text-primary size-6" aria-hidden />
-        </div>
+        <LogoMark className="mx-auto mb-4 size-12" />
         <h1 className="text-2xl font-semibold tracking-tight">
           Ask your <GradientText text="sources" />
         </h1>

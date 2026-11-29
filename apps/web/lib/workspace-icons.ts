@@ -20,7 +20,7 @@ import {
   Palette,
   Rocket,
   Scale,
-  Sparkles,
+  Star,
   Target,
   Zap,
   type LucideIcon,
@@ -31,7 +31,7 @@ import {
  * an emoji saved before icons were introduced) falls back to the workspace's initial.
  */
 export const WORKSPACE_ICONS: Record<string, { icon: LucideIcon; label: string }> = {
-  sparkles: { icon: Sparkles, label: "Sparkles" },
+  star: { icon: Star, label: "Star" },
   rocket: { icon: Rocket, label: "Rocket" },
   brain: { icon: Brain, label: "Brain" },
   lightbulb: { icon: Lightbulb, label: "Light bulb" },

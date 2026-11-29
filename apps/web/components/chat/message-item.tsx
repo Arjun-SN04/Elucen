@@ -4,8 +4,9 @@ import type { Citation } from "@elucen/api-client";
 import { CopyButton, CopyButtonIcon } from "@animate-ui/react/primitives/buttons/copy";
 import { Slide } from "@animate-ui/react/primitives/effects/slide";
 import { ShimmeringText } from "@animate-ui/react/primitives/texts/shimmering";
-import { Check, Copy, RefreshCw, Sparkles, ThumbsDown, ThumbsUp } from "lucide-react";
+import { Check, Copy, RefreshCw, ThumbsDown, ThumbsUp } from "lucide-react";
 
+import { LogoMark } from "@/components/brand/logo";
 import { AnswerMarkdown } from "@/components/chat/answer-markdown";
 import { openCitation } from "@/components/chat/citation-pill";
 import { SourceIcon } from "@/components/sources/source-icon";
@@ -108,12 +109,7 @@ export function AssistantMessage({
       data-testid="assistant-message"
       aria-busy={streaming ?? false}
     >
-      <div
-        className="from-primary/15 to-primary/5 text-primary mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-linear-to-br ring-1 ring-primary/15"
-        aria-hidden
-      >
-        <Sparkles className={cn("size-3.5", streaming && "animate-pulse")} />
-      </div>
+      <LogoMark className={cn("mt-0.5 size-7", streaming && "animate-pulse")} />
       <div className="grid min-w-0 flex-1 gap-1">
       {content ? (
         <AnswerMarkdown text={content} citations={citations} />

@@ -48,6 +48,8 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.resolve(__dirname, "../.."),
   transpilePackages: ["@elucen/api-client"],
   poweredByHeader: false,
+  // The floating "N" development badge; never shown in production anyway.
+  devIndicators: false,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

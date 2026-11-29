@@ -191,3 +191,8 @@ Short records of non-obvious choices: what, why, and what else was considered. N
 - Sign in and sign up use a split layout: the form, plus a product panel on large screens. There's a show/hide password button, "Keep me signed in", and a password strength meter.
 - **Forgot password:** Better Auth's `sendResetPassword` emails a link that's valid for 1 hour. Resetting signs out every device and sends a "your password was changed" email. The forgot-password page always shows the same confirmation, so it can't be used to find out which emails have accounts. Reset requests are rate-limited.
 - **Account settings** (user menu): change name, change password (optionally signing out other devices), and sign out of other devices.
+
+### D40. Landing redesign: Unsplash photos, custom logo, motion
+- The landing page and the auth side panel use Unsplash photos (Unsplash License: free for commercial use, attribution not required). They're stored in `apps/web/public/photos`, with credits in `CREDITS.md`. Photos requiring extra attribution (e.g. Mapbox's) were skipped. The product screenshots and the grid background were removed at the owner's request.
+- A custom logo replaces the sparkle icon everywhere (header, chat avatar, new-chat screen, favicon `app/icon.svg`). It shows a page of text lines with one highlighted line ending in a citation dot.
+- Motion: an animated hero (Animate UI rotating text, floating cards with motion that respects reduced-motion settings), a scrolling sources strip, slide-in sections, and slowly drifting gradient blobs instead of the grid.

@@ -148,14 +148,6 @@
 .dark .brand-text {
   background-image: linear-gradient(100deg, oklch(0.75 0.15 275), oklch(0.78 0.17 300) 50%, oklch(0.8 0.15 335));
 }
-/* Faint grid that fades out towards the edges. */
-.bg-grid {
-  background-image:
-    linear-gradient(to right, color-mix(in oklch, var(--foreground) 6%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in oklch, var(--foreground) 6%, transparent) 1px, transparent 1px);
-  background-size: 44px 44px;
-  mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
-}
 .brand-glow {
   background: radial-gradient(closest-side, oklch(0.6 0.24 300 / 0.35), transparent);
   filter: blur(40px);
@@ -165,4 +157,27 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* Landing page motion */
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.animate-marquee {
+  animation: marquee 40s linear infinite;
+}
+@keyframes aurora {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33% { transform: translate3d(4%, -3%, 0) scale(1.06); }
+  66% { transform: translate3d(-3%, 4%, 0) scale(0.96); }
+}
+.aurora {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(80px);
+  animation: aurora 18s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee, .aurora { animation: none; }
 }

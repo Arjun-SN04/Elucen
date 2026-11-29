@@ -28,40 +28,35 @@ export function AuthShell({ children }: { children: ReactNode }) {
         <p className="text-muted-foreground text-center text-xs">© {new Date().getFullYear()} Elucen</p>
       </div>
 
-      <aside className="relative hidden overflow-hidden bg-zinc-950 text-zinc-50 lg:flex lg:flex-col" aria-label="About Elucen">
-        <div className="bg-grid absolute inset-0 opacity-40 [--foreground:white]" aria-hidden />
-        <div className="brand-glow absolute -top-24 -right-24 size-[28rem]" aria-hidden />
-        <div className="brand-glow absolute -bottom-40 left-10 size-[24rem] opacity-60" aria-hidden />
-        <div className="relative z-10 flex flex-1 flex-col justify-between gap-10 p-12">
-          <div className="max-w-md">
-            <p className="text-sm font-medium text-violet-300">Your knowledge, verified</p>
-            <h2 className="mt-3 text-3xl leading-tight font-semibold tracking-tight">
-              Ask questions. Get answers you can check.
-            </h2>
-            <ul className="mt-8 grid gap-5">
-              {POINTS.map(({ icon: Icon, title, text }) => (
-                <li key={title} className="flex gap-3">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/10 ring-1 ring-white/15">
-                    <Icon className="size-4 text-violet-200" aria-hidden />
-                  </span>
-                  <span>
-                    <span className="block text-sm font-medium">{title}</span>
-                    <span className="block text-sm text-zinc-400">{text}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="relative -mr-24 -mb-24 overflow-hidden rounded-tl-xl border border-white/10 shadow-2xl shadow-black/50">
-            <Image
-              src="/landing/chat-dark.png"
-              alt="Elucen answering a question with citations, with the cited PDF page open beside it"
-              width={1600}
-              height={1000}
-              className="w-full"
-              priority
-            />
-          </div>
+      <aside className="relative hidden overflow-hidden bg-zinc-950 text-zinc-50 lg:block" aria-label="About Elucen">
+        <Image
+          src="/photos/library.webp"
+          alt="A library with tall bookshelves and a spiral staircase"
+          fill
+          priority
+          sizes="55vw"
+          className="object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/70 to-zinc-950/30" aria-hidden />
+        <div className="absolute inset-0 bg-gradient-to-br from-indigo-950/40 via-transparent to-fuchsia-950/30" aria-hidden />
+        <div className="relative z-10 flex h-full flex-col justify-end p-12 xl:p-16">
+          <p className="text-sm font-medium text-violet-200">Your knowledge, verified</p>
+          <h2 className="mt-3 max-w-md text-4xl leading-tight font-semibold tracking-tight">
+            Ask questions. Get answers you can check.
+          </h2>
+          <ul className="mt-10 grid max-w-md gap-5">
+            {POINTS.map(({ icon: Icon, title, text }) => (
+              <li key={title} className="flex gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/10 ring-1 ring-white/20 backdrop-blur">
+                  <Icon className="size-4 text-violet-100" aria-hidden />
+                </span>
+                <span>
+                  <span className="block text-sm font-medium">{title}</span>
+                  <span className="block text-sm text-zinc-300">{text}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       </aside>
     </div>
