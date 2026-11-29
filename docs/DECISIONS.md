@@ -76,4 +76,56 @@ Short records of non-obvious choices: what, why, and what else was considered. N
 - MinIO no longer publishes `minio/minio` or `minio/mc` on Docker Hub, so Compose uses `chainguard/minio` and `chainguard/minio-client`. These are MinIO built from its own source, so this isn't a switch to different software. The server runs as root because the image's non-root user can't write to a new named volume. That's fine for local development; production storage is decided at deploy time. `minio-init` retries until the server is up, since the image has no tool for a healthcheck.
 
 ### D17. `REQUIRE_EMAIL_VERIFICATION` development switch
-- Defaults to `true`. With `false`, Better Auth signs users in right after sign-up and sends no verification emails. The API also stops requiring `email_verified` to accept an invitation; the invited email still has to match. Both apps refuse `false` when running in production, because then anyone could claim an invitation sent to an address they don't own. API tests always pin it to `true`, so a developer's `.env` can't change their results. The e2e test handles either setting.
+- Defaults to `true`. With `false`, Better Auth signs users in right after sign-up and sends no verification emails. The API also stops requiring `email_verified` to accept an invitation; the invited email still has to match. Both apps refuse `false` when `ENVIRONMENT=production` (not `NODE_ENV`, which `next build` always sets to production), because then anyone could claim an invitation sent to an address they don't own. API tests always pin it to `true`, so a developer's `.env` can't change their results. The e2e test handles either setting.
+
+
+## Phase 1: knowledge base and RAG chat
+
+### D18. AI providers: Groq for answers, Gemini for embeddings, all through LiteLLM
+- **What:** Defaults are `groq/openai/gpt-oss-120b` for answers, `groq/llama-3.1-8b-instant` for fast tasks (condensing follow-ups, starter questions), `gemini/gemini-3.5-flash-lite` as the fallback, and `gemini/gemini-embedding-2` at 1536 dimensions for embeddings. All are settings; nothing in the code names a model.
+- **Why:** The project owner has a Groq key, and Groq has no embedding models. Gemini's embedding model can output exactly 1536 dimensions, so the spec's fixed `vector(1536)` column is unchanged. The free key covers development.
+- **Alternatives:** OpenAI `text-embedding-3-small` (the spec's example, paid) needs only an `EMBEDDING_MODEL` change. Local Ollama embeddings (768 or 1024 dimensions) were declined because they'd change the schema. Switching to a model with another dimension needs a migration and a re-embed of every chunk.
+
+### D19. `usage_events` is created in Phase 1
+- The spec's data model lists it under Phase 6, but its generation section asks Phase 1 to record a usage event per answer. The table records chat and embedding calls now; Phase 6 adds the remaining kinds and enforces plan limits from it.
+
+### D20. Small additions to the Phase 1 schema and API
+- `sources.text` holds the full extracted text (deferred loading), `sources.chunk_count` is denormalised for lists, and `messages.workspace_id` lets every query filter by workspace directly.
+- Extra endpoints: `GET /sources/{id}/text` (viewer highlighting), `GET /sources/{id}/file-url` (presigned download for the PDF viewer), `GET /suggested-questions`, and `POST /conversations/{id}/regenerate`.
+
+### D21. Conversations are private to the member who started them
+- The spec doesn't say who can see a conversation. A chat is usually exploratory and personal, so other members can't list or open it (404). Sharing answers is a Phase 2 concern, via pages.
+
+### D22. Deleting a source archives it
+- The source row gets `archived_at`; its chunks, text and stored file are deleted. Old answers keep their citations (title and quote are stored on the message), and the viewer says the source was deleted.
+
+### D23. Keyword search matches any word of the question
+- `websearch_to_tsquery` ANDs plain words, so a full question almost never matches. Joining the words with `or` (quoted phrases stay phrases) lets `ts_rank_cd` rank chunks by how many terms they share. It is still `websearch_to_tsquery`, as the spec asks.
+
+### D24. Citations are narrowed to the supporting sentence
+- A chunk often spans two pages, and merged neighbouring chunks span more. After an answer, each citation is narrowed to the sentence of its passage with the best term overlap with the claim citing it. Its page then comes from the page offsets saved at ingestion, and its quote is that sentence. Without that, "open the cited page" would land up to a page early. The highlight in text viewers uses the same sentence.
+
+### D25. `LLM_FAKE`: deterministic AI without keys
+- `LLM_FAKE=true` swaps in a feature-hashing embedder and a chat model that answers with the best-matching context sentence (or "couldn't find"). Tests and CI's end-to-end job use it, and so can someone trying the app before getting keys. Both settings validators refuse it in production.
+
+### D26. Streaming: FastAPI's built-in SSE, read with fetch in the browser
+- FastAPI 0.165 has `EventSourceResponse` with automatic keep-alives, so no SSE library was added. The browser's `EventSource` can't send an `Authorization` header or a POST body, so `@elucen/api-client` parses the stream from `fetch`.
+- The workspace role check ends its read transaction immediately, and the answer stream opens its own short sessions. Otherwise a long answer would keep a connection idle in a transaction.
+
+### D27. Web dependencies: react-markdown + remark-gfm, react-pdf + pdfjs-dist
+- Answers are Markdown (lists, emphasis, tables), and citation markers become pills through the link renderer. react-markdown doesn't render raw HTML, which matters for model output. react-pdf is the spec's PDF viewer; `pdfjs-dist` is a direct dependency so its worker file resolves under pnpm.
+
+### D28. URL ingestion guards against SSRF
+- The server resolves the hostname and refuses private, loopback, link-local and other non-global addresses, re-checking on every redirect hop. Responses are limited to 10 MB of HTML. There is a residual DNS-rebinding window between the check and the connection. Closing it fully needs an egress proxy, which is out of scope for a single-VM deploy.
+
+### D29. PyMuPDF is AGPL-licensed
+- The spec chooses PyMuPDF. It is dual-licensed: AGPL, or commercial from Artifex. Running Elucen as a network service under the AGPL means offering its source to users. That's fine for this project, but a closed-source commercial deployment would need a licence or a different parser.
+
+### D30. Deployment: one origin behind Caddy
+- Caddy routes `/v1/*` to the API and everything else to the web app on one domain, with automatic HTTPS. There is no cross-origin API traffic in production, and SSE is streamed with `flush_interval -1`. The web image fixes `NEXT_PUBLIC_*` values and the CSP (which includes the storage origin) at build time, so they're build arguments. Better Auth's migrations run in a one-shot `web-migrate` service built from the build stage, because the slim runtime image has no CLI.
+
+### D31. Provider errors are caught by their base class
+- LiteLLM raises the OpenAI SDK's exception classes (`RateLimitError` doesn't inherit from `litellm.APIError`). Model fallback, reranking and embeddings therefore catch the transient error types explicitly, or any exception where falling back is always safe. Embeddings retry with exponential backoff only on rate limits, timeouts and server errors.
+
+### D32. MinIO CORS and the browser
+- Local MinIO allows cross-origin requests by default, so presigned PUT/GET work from `localhost:3000`. R2 needs a bucket CORS policy, documented in `docs/DEPLOY.md`.

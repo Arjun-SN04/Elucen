@@ -2,19 +2,22 @@
 
 An AI knowledge workspace: bring your sources together and get answers you can verify. Every answer cites the exact page, paragraph or timestamp it came from.
 
-The full product spec is in [docs/SPEC.md](docs/SPEC.md), and technical decisions are in [docs/DECISIONS.md](docs/DECISIONS.md).
+The full product spec is in [docs/SPEC.md](docs/SPEC.md), technical decisions are in [docs/DECISIONS.md](docs/DECISIONS.md), and the RAG pipeline is described in [docs/RAG.md](docs/RAG.md).
 
-**Status: Phase 0 (Foundations).** Auth, workspaces, members, roles and invitations.
+**Status: Phase 1 (Knowledge base + RAG chat).**
+
+- **Phase 0:** accounts, workspaces, members, roles and invitations.
+- **Phase 1:** sources (PDF, DOCX, TXT, Markdown, web pages, YouTube) with live processing progress; chat with streamed answers that cite the exact page or timestamp; a source viewer that opens at the citation.
 
 ## Repository layout
 
 | Path | What |
 | --- | --- |
 | `apps/web` | Next.js 15 app: UI and Better Auth (sign-in, sessions, JWT issuance) |
-| `apps/api` | FastAPI app: domain logic, authorization, JWT verification via JWKS |
+| `apps/api` | FastAPI app and Celery worker: domain logic, authorization, ingestion, retrieval, answers |
 | `packages/api-client` | TypeScript client generated from the API's OpenAPI schema |
-| `infra/` | Docker Compose (Postgres + pgvector, Redis, MinIO, Mailpit, api, web) and Dockerfiles |
-| `docs/` | Spec and decision log |
+| `infra/` | Docker Compose for development (Postgres + pgvector, Redis, MinIO, Mailpit, api, worker, web) and production (with Caddy), Dockerfiles |
+| `docs/` | Spec, decision log, RAG design note, deployment guide |
 
 ## Prerequisites
 
@@ -28,9 +31,18 @@ The full product spec is in [docs/SPEC.md](docs/SPEC.md), and technical decision
 ```bash
 make setup        # creates .env from .env.example (with a random BETTER_AUTH_SECRET) and installs deps
 make up           # full stack in Docker: http://localhost:3000 (web), :8000 (API), :8025 (Mailpit inbox)
+make seed         # optional: demo@elucen.local / elucen-demo-password, with two sample sources
 ```
 
-Open http://localhost:3000 and create an account. The verification email arrives in Mailpit at http://localhost:8025. After you verify, you land in your personal workspace. From **Members → Invite people** you can invite someone; their invite email also appears in Mailpit.
+**AI keys.** Answers use Groq and embeddings use Gemini by default; both have free keys:
+[console.groq.com/keys](https://console.groq.com/keys) and [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
+Put them in `.env` (`GROQ_API_KEY`, `GEMINI_API_KEY`) and run `make up` again. To try the app without keys, set `LLM_FAKE=true`: embeddings and answers then come from deterministic fakes (fine for clicking through, not for real questions). Sources processed in fake mode must be re-added after switching to real keys, because their embeddings differ.
+
+Open http://localhost:3000 and create an account. The verification email arrives in Mailpit at http://localhost:8025. After you verify, you land in your personal workspace.
+
+- **Sources:** drop files or add a link; each shows its progress until it's Ready.
+- **Chat:** ask a question. Hover a citation to preview it; click it to open the source at that page or moment.
+- **Members → Invite people:** invite someone; their invite email also appears in Mailpit.
 
 To skip the verification email while developing, set `REQUIRE_EMAIL_VERIFICATION=false` in `.env` and restart (`make up`). New accounts are then signed in right away. Both apps refuse this setting in production.
 
@@ -39,7 +51,7 @@ To skip the verification email while developing, set `REQUIRE_EMAIL_VERIFICATION
 ```bash
 make infra        # postgres, redis, minio, mailpit in Docker
 make migrate      # Alembic + Better Auth tables
-make dev          # api on :8000 and web on :3000 with hot reload
+make dev          # api on :8000, worker, and web on :3000 with hot reload
 make seed         # optional: demo@elucen.local / elucen-demo-password
 ```
 
@@ -52,7 +64,7 @@ Run `make help` for the full list.
 | Command | Does |
 | --- | --- |
 | `make test` | API tests (pytest, real Postgres) and web unit tests (Vitest) |
-| `make e2e` | Playwright end-to-end test (needs `make up`) |
+| `make e2e` | Playwright end-to-end tests (needs `make up`) |
 | `make lint` / `make typecheck` | ruff + ESLint / mypy (strict) + tsc |
 | `make gen-client` | Regenerate `packages/api-client` after changing API endpoints |
 | `make migrate` | Apply database migrations |
@@ -65,6 +77,10 @@ All configuration comes from environment variables. Every variable is documented
 
 - Google OAuth redirect URI: `http://localhost:3000/api/auth/callback/google`
 - GitHub OAuth callback URL: `http://localhost:3000/api/auth/callback/github`
+
+## Deploying
+
+[docs/DEPLOY.md](docs/DEPLOY.md) covers a single-VM deployment with HTTPS (Caddy), Cloudflare R2 for files and backups.
 
 ## How authentication works
 
@@ -79,6 +95,6 @@ All configuration comes from environment variables. Every variable is documented
 - API: ruff, mypy, a migration round-trip and pytest
 - Web: ESLint, tsc, Vitest and `next build`
 - A check that the generated API client is up to date
-- Playwright e2e against the Docker Compose stack
+- Playwright e2e against the Docker Compose stack, with `LLM_FAKE=true`
 
 On `main`, CI also builds the production Docker images.
