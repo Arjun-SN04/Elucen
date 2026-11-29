@@ -6,6 +6,8 @@ name: elucen
 x-app-env: &app-env
   REDIS_URL: redis://redis:6379/0
   S3_ENDPOINT_URL: http://minio:9000
+  # The browser reaches MinIO on the host's port, so presigned URLs use localhost.
+  S3_PUBLIC_ENDPOINT_URL: ${S3_PUBLIC_ENDPOINT_URL:-http://localhost:9000}
   SMTP_HOST: mailpit
   SMTP_PORT: "1025"
 
@@ -84,6 +86,27 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
+      minio: { condition: service_started }
+
+  worker:
+    build:
+      context: ..
+      dockerfile: infra/docker/api.Dockerfile
+      target: dev
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      <<: *app-env
+      DATABASE_URL: postgresql+asyncpg://elucen:elucen@postgres:5432/elucen
+    # Restarts the worker when Python files change.
+    command: watchfiles --filter python "celery -A app.worker.celery_app worker --loglevel=INFO --concurrency=2" app
+    volumes:
+      - ../apps/api/app:/repo/apps/api/app
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      minio: { condition: service_started }
 
   web:
     build:
