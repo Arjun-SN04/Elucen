@@ -120,7 +120,7 @@ export function SourceDetail({ sourceId }: { sourceId: string }) {
             {s.page_count ? <Meta label="Pages" value={s.page_count} /> : null}
             {s.duration_ms ? <Meta label="Length" value={formatTimestamp(s.duration_ms)} /> : null}
             {s.size_bytes ? <Meta label="Size" value={formatBytes(s.size_bytes)} /> : null}
-            <Meta label="Passages" value={ready ? s.chunk_count : "—"} />
+            <Meta label="Passages" value={ready ? s.chunk_count : "Not yet"} />
             <Meta label="Added" value={dateFormat.format(new Date(s.created_at))} />
             {s.uri && (
               <div className="col-span-2 grid gap-0.5">

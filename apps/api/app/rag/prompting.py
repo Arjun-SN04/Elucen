@@ -123,6 +123,16 @@ def normalize_markers(answer: str) -> str:
     return _ALT_MARKER.sub(lambda m: "[" + _LIST_SEPARATOR.sub(", ", m.group(1)) + "]", answer)
 
 
+# Em/en dashes (U+2014/U+2013) used to join clauses, as in "two seasons, then the first aired".
+# Ranges between numbers ("2017-2021" or "pp. 3-4" written with an en dash) are left alone.
+_CLAUSE_DASH = re.compile(r"(?<=[^\W\d_])\s*[\u2014\u2013]\s*(?=[^\W\d_])|\s+[\u2014\u2013]\s+")
+
+
+def tidy_dashes(answer: str) -> str:
+    """Replace dashes that join clauses with commas (the prompt asks for none; models still slip)."""
+    return _CLAUSE_DASH.sub(", ", answer)
+
+
 def cited_markers(answer: str) -> list[int]:
     """Citation numbers in order of first appearance: "[2] ... [1, 2]" -> [2, 1]."""
     seen: list[int] = []

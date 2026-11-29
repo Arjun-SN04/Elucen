@@ -24,6 +24,11 @@ export function asLocator(value: unknown): Locator {
   };
 }
 
+/** Heading text without Markdown emphasis marks ("*Black Clover*" -> "Black Clover"). */
+export function plainHeading(text: string): string {
+  return text.replace(/(\*{1,3}|_{1,3})(\S(?:.*?\S)?)\1/g, "$2").trim();
+}
+
 /** "1:05" or "1:02:05". */
 export function formatTimestamp(ms: number): string {
   const total = Math.floor(ms / 1000);
@@ -42,7 +47,7 @@ export function locationLabel(locator: Locator): string {
       : `p. ${locator.page}`;
   }
   if (locator.start_ms !== undefined) return formatTimestamp(locator.start_ms);
-  if (locator.heading_path?.length) return locator.heading_path.join(" › ");
+  if (locator.heading_path?.length) return locator.heading_path.map(plainHeading).join(" › ");
   return "";
 }
 

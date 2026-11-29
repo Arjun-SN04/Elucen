@@ -56,7 +56,7 @@ export function CreateWorkspaceDialog({
           <DialogHeader>
             <DialogTitle>Create a workspace</DialogTitle>
             <DialogDescription>
-              Workspaces keep sources, pages and members separate — one per team, class or project.
+              Workspaces keep sources, pages and members separate. Use one per team, class or project.
             </DialogDescription>
           </DialogHeader>
           <FieldGroup className="py-4">

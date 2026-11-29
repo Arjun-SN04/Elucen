@@ -30,6 +30,7 @@ from app.rag.prompting import (
     condense_messages,
     normalize_markers,
     resolve_precise_citations,
+    tidy_dashes,
 )
 from app.rag.retrieval import ContextItem, RetrievalParams, retrieve
 from app.services.pagination import DEFAULT_LIMIT, decode_cursor, encode_cursor
@@ -322,7 +323,7 @@ async def answer_stream(
         result = StreamResult()
         async for delta in ai.chat.stream(answer_messages(question, items, history), result):
             yield AnswerEvent("token", {"text": delta})
-        answer = normalize_markers(result.text.strip())
+        answer = tidy_dashes(normalize_markers(result.text.strip()))
         citations = resolve_precise_citations(answer, items, await _page_starts(sessionmaker, items))
         yield AnswerEvent("citations", {"citations": citations})
         usage.append(

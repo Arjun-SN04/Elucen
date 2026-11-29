@@ -16,9 +16,17 @@ export function normalizeMarkers(text: string): string {
   return text.replace(ALT_MARKER, (_, group: string) => `[${group.split(/\s*[,\uff0c]\s*/).join(", ")}]`);
 }
 
+// Em/en dashes joining clauses ("two seasons \u2013 the first aired"); number ranges stay.
+const CLAUSE_DASH = /(?<=\p{L})\s*[\u2014\u2013]\s*(?=\p{L})|\s+[\u2014\u2013]\s+/gu;
+
+/** Same as the API's tidy_dashes: shows streaming answers the way they are saved. */
+export function tidyDashes(text: string): string {
+  return text.replace(CLAUSE_DASH, ", ");
+}
+
 /** Replace citation markers with `[N](#cite-N)` links, leaving code untouched. */
 export function linkCitations(markdown: string, known?: ReadonlySet<number>): string {
-  return normalizeMarkers(markdown)
+  return tidyDashes(normalizeMarkers(markdown))
     .split(CODE)
     .map((part, i) =>
       i % 2 === 1

@@ -27,3 +27,8 @@ htmlcov/
 # misc
 .DS_Store
 *.log
+
+# local service script and its output
+service.sh
+logs/
+.run/

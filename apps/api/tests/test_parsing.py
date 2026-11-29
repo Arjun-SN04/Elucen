@@ -213,3 +213,9 @@ def test_youtube_ip_block_has_a_clear_message(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(youtube, "YouTubeTranscriptApi", BlockedApi)
     with pytest.raises(ParseError, match="blocking transcript requests"):
         youtube._fetch_transcript("dQw4w9WgXcQ")
+
+
+def test_markdown_emphasis_is_removed_from_headings() -> None:
+    doc = parse_text("# *Black Clover*\n\n## The **manga** and _anime_\n\nText.", markdown=True)
+    assert [s.text for s in doc.segments if s.is_heading] == ["Black Clover", "The manga and anime"]
+    assert doc.title == "Black Clover"

@@ -33,13 +33,15 @@ function CitedSources({ citations }: { citations: Citation[] }) {
           <button
             type="button"
             onClick={() => openCitation(c)}
-            className="hover:bg-muted focus-visible:ring-ring flex max-w-64 items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            className="hover:bg-muted focus-visible:ring-ring flex max-w-80 items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
           >
             <span className="text-primary font-semibold tabular-nums">{c.marker}</span>
             <SourceIcon type={c.source_type} className="size-3.5" />
-            <span className="truncate">{c.source_title}</span>
+            <span className="max-w-40 shrink-0 truncate">{c.source_title}</span>
             {locationLabel(asLocator(c.locator)) && (
-              <span className="text-muted-foreground shrink-0">{locationLabel(asLocator(c.locator))}</span>
+              <span className="text-muted-foreground min-w-0 truncate" title={locationLabel(asLocator(c.locator))}>
+                {locationLabel(asLocator(c.locator))}
+              </span>
             )}
           </button>
         </li>

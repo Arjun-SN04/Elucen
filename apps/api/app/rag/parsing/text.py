@@ -6,6 +6,12 @@ from app.rag.types import ParsedDocument, ParseError, Segment
 
 _ATX_HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
 _FENCE = re.compile(r"^\s*(```|~~~)")
+_EMPHASIS = re.compile(r"(\*{1,3}|_{1,3})(\S(?:.*?\S)?)\1")
+
+
+def plain_heading(text: str) -> str:
+    """Heading text without Markdown emphasis: "*Black Clover* manga" -> "Black Clover manga"."""
+    return _EMPHASIS.sub(r"\2", text).strip()
 
 
 def decode_text(data: bytes) -> str:
@@ -49,7 +55,7 @@ def parse_text(text: str, *, markdown: bool) -> ParsedDocument:
             buffer.append(line)
             continue
         flush()
-        level, heading = len(match.group(1)), match.group(2).strip()
+        level, heading = len(match.group(1)), plain_heading(match.group(2))
         while levels and levels[-1] >= level:
             levels.pop()
             path.pop()

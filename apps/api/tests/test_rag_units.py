@@ -222,3 +222,15 @@ def test_refinement_prefers_distinctive_words_over_repeated_ones() -> None:
     citation = refine_citation("Page 7 of the field guide mentions Marker007 [1].", item, starts)
     assert citation["quote"] == "Marker007 appears only here."
     assert citation["locator"]["page"] == 7
+
+
+def test_clause_dashes_become_commas_but_ranges_stay() -> None:
+    from app.rag.prompting import tidy_dashes
+
+    en, em = "\u2013", "\u2014"
+    assert (
+        tidy_dashes(f"two seasons {en} the first aired 2017{en}2021 [1].")
+        == f"two seasons, the first aired 2017{en}2021 [1]."
+    )
+    assert tidy_dashes(f"It was popular{em}very popular.") == "It was popular, very popular."
+    assert tidy_dashes(f"See pp. 3{en}4 and a well-known fact.") == f"See pp. 3{en}4 and a well-known fact."

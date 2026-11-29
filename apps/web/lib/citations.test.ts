@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { citationNumber, citedMarkers, linkCitations } from "./citations";
+import { citationNumber, citedMarkers, linkCitations, tidyDashes } from "./citations";
 import { asLocator, formatBytes, formatTimestamp, locationLabel } from "./locator";
 
 describe("linkCitations", () => {
@@ -30,6 +30,13 @@ describe("linkCitations", () => {
   });
 });
 
+describe("tidyDashes", () => {
+  it("turns clause dashes into commas and keeps ranges", () => {
+    expect(tidyDashes("two seasons \u2013 the first aired 2017\u20132021")).toBe("two seasons, the first aired 2017\u20132021");
+    expect(tidyDashes("popular\u2014very popular")).toBe("popular, very popular");
+  });
+});
+
 describe("citation helpers", () => {
   it("reads citation numbers from hrefs", () => {
     expect(citationNumber("#cite-12")).toBe(12);
@@ -48,6 +55,7 @@ describe("locator", () => {
     expect(locationLabel({ page: 4, page_end: 6 })).toBe("pp. 4–6");
     expect(locationLabel({ start_ms: 125_000 })).toBe("2:05");
     expect(locationLabel({ heading_path: ["Guide", "Setup"] })).toBe("Guide › Setup");
+    expect(locationLabel({ heading_path: ["*Black Clover*", "Media"] })).toBe("Black Clover › Media");
     expect(locationLabel({})).toBe("");
   });
 

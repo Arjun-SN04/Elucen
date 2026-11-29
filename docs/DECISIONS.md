@@ -166,3 +166,7 @@ Short records of non-obvious choices: what, why, and what else was considered. N
 - **Free-plan limits:** Groq's free plan allows 8,000 tokens per minute for gpt-oss-120b. The local and production env files lower the passage budget (6 passages, 3,500 tokens), and the Gemini fallback answers when Groq is rate-limited. Multiple keys are not rotated: Groq's limits apply per organisation, and spreading load across accounts to get around them isn't something the app should do.
 - **Email:** port 465 (implicit TLS, as Gmail lists first) is supported by both apps alongside STARTTLS on 587.
 - **Verified with:** real keys locally. Ingestion, starter questions, answers with citations, "couldn't find" and the Phase 1 browser tests passed. Neon, Redis Cloud and Backblaze B2 were each checked directly.
+
+### D36. No dash-joined clauses in answers; plain heading names
+- Answer prompt v3 asks for commas, colons, parentheses or separate sentences instead of em/en dashes joining clauses. As a safety net, both the API (before saving) and the web app (while streaming) turn such dashes into commas. Number ranges like "2017–2021" or "pp. 3–4" keep their dash.
+- Markdown emphasis is removed from heading names when importing (`*Black Clover*` → `Black Clover`), and from older sources' heading paths when they're displayed.
