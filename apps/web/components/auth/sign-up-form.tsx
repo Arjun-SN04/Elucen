@@ -33,9 +33,16 @@ export function SignUpForm({
 
   async function onSubmit(values: SignUpValues) {
     // After clicking the emailed link the user is signed in and sent to `next`.
-    const { error } = await signUp.email({ ...values, callbackURL: next });
+    const { data, error } = await signUp.email({ ...values, callbackURL: next });
     if (error) {
       form.setError("root", { message: error.message ?? "Couldn't create your account. Please try again." });
+      return;
+    }
+    // A session token means verification is switched off (REQUIRE_EMAIL_VERIFICATION=false):
+    // the user is already signed in.
+    if (data?.token) {
+      router.push(next);
+      router.refresh();
       return;
     }
     router.push(`/verify-email?email=${encodeURIComponent(values.email)}&next=${encodeURIComponent(next)}`);

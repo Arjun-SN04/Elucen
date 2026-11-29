@@ -32,6 +32,8 @@ make up           # full stack in Docker: http://localhost:3000 (web), :8000 (AP
 
 Open http://localhost:3000 and create an account. The verification email arrives in Mailpit at http://localhost:8025. After you verify, you land in your personal workspace. From **Members → Invite people** you can invite someone; their invite email also appears in Mailpit.
 
+To skip the verification email while developing, set `REQUIRE_EMAIL_VERIFICATION=false` in `.env` and restart (`make up`). New accounts are then signed in right away. Both apps refuse this setting in production.
+
 ### Running the apps on your machine (faster reloads)
 
 ```bash

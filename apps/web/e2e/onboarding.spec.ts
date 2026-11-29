@@ -17,8 +17,11 @@ async function signUp(page: Page, user: typeof alice, startUrl = "/sign-up") {
   await page.getByLabel("Email").fill(user.email);
   await page.getByLabel("Password").fill(user.password);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByText("Check your inbox")).toBeVisible();
+  await page.waitForURL((url) => url.pathname !== "/sign-up");
 
+  // With REQUIRE_EMAIL_VERIFICATION=false the user is signed in straight away.
+  if (new URL(page.url()).pathname !== "/verify-email") return;
+  await expect(page.getByText("Check your inbox")).toBeVisible();
   const link = await waitForLink(user.email, /https?:\/\/\S+\/api\/auth\/verify-email\?token=\S+/);
   await page.goto(link);
 }
@@ -40,7 +43,7 @@ test("sign up, get a workspace, invite a teammate who accepts", async ({ browser
   await expect(a.getByText(`Invitation sent to ${bob.email}`)).toBeVisible();
   await expect(a.getByText("Pending invitations")).toBeVisible();
 
-  // --- Bob opens the invite link, creates an account, verifies, accepts.
+  // --- Bob opens the invite link, creates an account (verifying it if required), accepts.
   const inviteLink = await waitForLink(bob.email, /https?:\/\/\S+\/invite\/[A-Za-z0-9_-]+/);
   const invitePath = new URL(inviteLink).pathname;
   const bobCtx = await browser.newContext();

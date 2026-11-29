@@ -3,9 +3,12 @@ import uuid
 from datetime import timedelta
 
 import httpx
+import pytest
+from pydantic import ValidationError
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import Settings
 from app.db.base import utcnow
 from app.db.models import Invitation, Role
 from tests.conftest import (
@@ -110,6 +113,23 @@ async def test_unverified_email_cannot_accept(
     resp = await client.post(f"/invitations/{token}/accept", headers=tokens.headers(unverified_bob))
     assert resp.status_code == 403
     assert resp.json()["error"]["code"] == "email_not_verified"
+
+
+@pytest.mark.parametrize("settings_overrides", [{"require_email_verification": False}])
+async def test_unverified_email_can_accept_when_verification_disabled(
+    client: httpx.AsyncClient, tokens: TokenFactory, emails: FakeEmailSender
+) -> None:
+    wid = await create_workspace(client, tokens, ALICE)
+    token = await _invite(client, tokens, emails, wid, BOB.email)
+    unverified_bob = FakeUser(id=BOB.id, email=BOB.email, name=BOB.name, verified=False)
+    resp = await client.post(f"/invitations/{token}/accept", headers=tokens.headers(unverified_bob))
+    assert resp.status_code == 200
+    assert resp.json()["id"] == wid
+
+
+def test_verification_cannot_be_disabled_in_production() -> None:
+    with pytest.raises(ValidationError, match="REQUIRE_EMAIL_VERIFICATION"):
+        Settings(environment="production", require_email_verification=False)
 
 
 async def test_expired_invitation(

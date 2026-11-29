@@ -9,26 +9,36 @@ if (process.env.BETTER_AUTH_SECRET === undefined) {
   loadEnvConfig(path.resolve(process.cwd(), "../.."), process.env.NODE_ENV !== "production", console, true);
 }
 
-const schema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  DATABASE_URL: z.string().min(1),
-  BETTER_AUTH_SECRET: z.string().min(16, "BETTER_AUTH_SECRET must be at least 16 characters"),
-  BETTER_AUTH_URL: z.url(),
-  WEB_ORIGIN: z.url().optional(),
-  GOOGLE_CLIENT_ID: z.string().optional().default(""),
-  GOOGLE_CLIENT_SECRET: z.string().optional().default(""),
-  GITHUB_CLIENT_ID: z.string().optional().default(""),
-  GITHUB_CLIENT_SECRET: z.string().optional().default(""),
-  SMTP_HOST: z.string().default("localhost"),
-  SMTP_PORT: z.coerce.number().int().default(1025),
-  SMTP_USER: z.string().optional().default(""),
-  SMTP_PASSWORD: z.string().optional().default(""),
-  SMTP_FROM: z.string().default("Elucen <no-reply@elucen.local>"),
-  SMTP_STARTTLS: z
-    .string()
-    .optional()
-    .transform((v) => v === "true"),
-});
+const schema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    DATABASE_URL: z.string().min(1),
+    BETTER_AUTH_SECRET: z.string().min(16, "BETTER_AUTH_SECRET must be at least 16 characters"),
+    BETTER_AUTH_URL: z.url(),
+    WEB_ORIGIN: z.url().optional(),
+    GOOGLE_CLIENT_ID: z.string().optional().default(""),
+    GOOGLE_CLIENT_SECRET: z.string().optional().default(""),
+    GITHUB_CLIENT_ID: z.string().optional().default(""),
+    GITHUB_CLIENT_SECRET: z.string().optional().default(""),
+    SMTP_HOST: z.string().default("localhost"),
+    SMTP_PORT: z.coerce.number().int().default(1025),
+    SMTP_USER: z.string().optional().default(""),
+    SMTP_PASSWORD: z.string().optional().default(""),
+    SMTP_FROM: z.string().default("Elucen <no-reply@elucen.local>"),
+    SMTP_STARTTLS: z
+      .string()
+      .optional()
+      .transform((v) => v === "true"),
+    // Development switch, shared with apps/api: "false" skips the emailed verification link.
+    REQUIRE_EMAIL_VERIFICATION: z
+      .string()
+      .optional()
+      .transform((v) => v !== "false"),
+  })
+  .refine((env) => env.NODE_ENV !== "production" || env.REQUIRE_EMAIL_VERIFICATION, {
+    path: ["REQUIRE_EMAIL_VERIFICATION"],
+    message: "can't be false in production",
+  });
 
 export type ServerEnv = z.infer<typeof schema>;
 

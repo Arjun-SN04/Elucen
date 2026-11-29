@@ -117,7 +117,9 @@ async def get_by_token(session: AsyncSession, token: str, *, for_update: bool = 
     return invitation
 
 
-async def accept_invitation(session: AsyncSession, token: str, user: AuthUser) -> Workspace:
+async def accept_invitation(
+    session: AsyncSession, token: str, user: AuthUser, *, require_verified_email: bool = True
+) -> Workspace:
     invitation = await get_by_token(session, token, for_update=True)
     status = invitation_status(invitation)
     if status == "accepted":
@@ -136,7 +138,7 @@ async def accept_invitation(session: AsyncSession, token: str, user: AuthUser) -
             f"Sign in as {invitation.email} to accept it.",
             code="invitation_email_mismatch",
         )
-    if not user.email_verified:
+    if require_verified_email and not user.email_verified:
         raise Forbidden("Verify your email address before accepting invitations.", code="email_not_verified")
 
     existing = await session.get(WorkspaceMember, (invitation.workspace_id, user.id))

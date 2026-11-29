@@ -88,9 +88,13 @@ async def get_invitation(token: str, user: CurrentUser, session: SessionDep) -> 
 
 
 @router.post("/invitations/{token}/accept", operation_id="acceptInvitation")
-async def accept_invitation(token: str, user: CurrentUser, session: SessionDep) -> WorkspaceOut:
+async def accept_invitation(
+    token: str, user: CurrentUser, session: SessionDep, settings: SettingsDep
+) -> WorkspaceOut:
     await sync_profile(session, user)
-    workspace = await svc.accept_invitation(session, token, user)
+    workspace = await svc.accept_invitation(
+        session, token, user, require_verified_email=settings.require_email_verification
+    )
     await session.commit()
     membership = await get_membership(session, workspace.id, user.id)
     if membership is None:  # removed concurrently

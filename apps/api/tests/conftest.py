@@ -169,8 +169,17 @@ def emails() -> FakeEmailSender:
 
 
 @pytest.fixture
+def settings_overrides() -> dict[str, Any]:
+    """Extra Settings fields; override with `@pytest.mark.parametrize("settings_overrides", [...])`."""
+    return {}
+
+
+@pytest.fixture
 async def client(
-    sessionmaker: async_sessionmaker[AsyncSession], jwks: FakeJWKS, emails: FakeEmailSender
+    sessionmaker: async_sessionmaker[AsyncSession],
+    jwks: FakeJWKS,
+    emails: FakeEmailSender,
+    settings_overrides: dict[str, Any],
 ) -> AsyncIterator[httpx.AsyncClient]:
     settings = Settings(
         environment="test",
@@ -178,6 +187,8 @@ async def client(
         auth_jwt_issuer=ISSUER,
         auth_jwt_audience=AUDIENCE,
         web_origin="http://web.test",
+        # Explicit, so a developer's REQUIRE_EMAIL_VERIFICATION=false in .env doesn't leak in.
+        **{"require_email_verification": True, **settings_overrides},
     )
     application = create_app(settings)
     # ASGITransport doesn't run the lifespan; wire state directly.

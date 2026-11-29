@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -42,6 +42,16 @@ class Settings(BaseSettings):
     smtp_starttls: bool = False
 
     invitation_ttl_hours: int = Field(default=168, ge=1)
+
+    # Development switch, shared with apps/web. When false, sign-up doesn't need an emailed link
+    # and unverified users can accept invitations. Refused in production.
+    require_email_verification: bool = True
+
+    @model_validator(mode="after")
+    def _verification_required_in_production(self) -> "Settings":
+        if self.is_production and not self.require_email_verification:
+            raise ValueError("REQUIRE_EMAIL_VERIFICATION can't be false in production.")
+        return self
 
     @property
     def is_production(self) -> bool:

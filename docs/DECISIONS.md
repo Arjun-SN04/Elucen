@@ -74,3 +74,6 @@ Short records of non-obvious choices: what, why, and what else was considered. N
 
 ### D16. MinIO images come from Chainguard
 - MinIO no longer publishes `minio/minio` or `minio/mc` on Docker Hub, so Compose uses `chainguard/minio` and `chainguard/minio-client`. These are MinIO built from its own source, so this isn't a switch to different software. The server runs as root because the image's non-root user can't write to a new named volume. That's fine for local development; production storage is decided at deploy time. `minio-init` retries until the server is up, since the image has no tool for a healthcheck.
+
+### D17. `REQUIRE_EMAIL_VERIFICATION` development switch
+- Defaults to `true`. With `false`, Better Auth signs users in right after sign-up and sends no verification emails. The API also stops requiring `email_verified` to accept an invitation; the invited email still has to match. Both apps refuse `false` when running in production, because then anyone could claim an invitation sent to an address they don't own. API tests always pin it to `true`, so a developer's `.env` can't change their results. The e2e test handles either setting.

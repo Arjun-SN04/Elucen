@@ -22,13 +22,13 @@ export const auth = betterAuth({
   database: new Pool({ connectionString: nodePostgresUrl(env.DATABASE_URL) }),
   emailAndPassword: {
     enabled: true,
-    requireEmailVerification: true,
+    requireEmailVerification: env.REQUIRE_EMAIL_VERIFICATION,
     minPasswordLength: 8,
     maxPasswordLength: 128,
   },
   emailVerification: {
-    sendOnSignUp: true,
-    sendOnSignIn: true,
+    sendOnSignUp: env.REQUIRE_EMAIL_VERIFICATION,
+    sendOnSignIn: env.REQUIRE_EMAIL_VERIFICATION,
     autoSignInAfterVerification: true,
     expiresIn: 60 * 60 * 24,
     sendVerificationEmail: async ({ user, url }) => {
