@@ -16,10 +16,11 @@ import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { FaqAccordion } from "@/components/landing/faq-accordion";
 import { FeatureTabs } from "@/components/landing/feature-tabs";
-import { HeroDemo } from "@/components/landing/hero-demo";
+import { HeroStage } from "@/components/landing/hero-stage";
 import { KnowledgeHub } from "@/components/landing/knowledge-hub";
 import { PhotoBackdrop } from "@/components/landing/photo-backdrop";
-import { Reveal } from "@/components/landing/reveal";
+import { Reveal, WordReveal } from "@/components/landing/reveal";
+import { SmoothScroll } from "@/components/landing/smooth-scroll";
 import { SiteHeader } from "@/components/landing/site-header";
 import { UseCaseCards } from "@/components/landing/use-case-cards";
 import { Button } from "@/components/ui/button";
@@ -98,27 +99,29 @@ function Point({ icon: Icon, step, title, text }: { icon: LucideIcon; step: numb
 
 export function LandingPage() {
   return (
+    <SmoothScroll>
     <div className="bg-background text-foreground min-h-svh">
       <SiteHeader />
 
       <main>
         {/* ---------------------------------------------------------------- hero */}
         <section className="px-6 pt-36 text-center md:pt-44">
-          <Reveal>
-            <h1 className="mx-auto max-w-4xl text-5xl leading-[1.02] font-bold tracking-[-0.035em] text-balance sm:text-6xl md:text-[5.25rem]">
-              Your documents, answered.
-            </h1>
-          </Reveal>
-          <Reveal delay={80}>
+          <h1 className="mx-auto max-w-4xl text-5xl leading-[1.02] font-bold tracking-[-0.035em] text-balance sm:text-6xl md:text-[5.25rem]">
+            <WordReveal text="Your documents, answered." />
+          </h1>
+          <Reveal delay={250}>
             <p className="text-muted-foreground mx-auto mt-6 max-w-xl text-lg leading-relaxed md:text-xl">
               Elucen reads your PDFs, docs, web pages and videos, then answers questions with the exact page every claim came
               from.
             </p>
           </Reveal>
-          <Reveal delay={140}>
+          <Reveal delay={350}>
             <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
               <Button asChild size="lg" className="h-11 rounded-lg px-6 text-[15px]">
-                <Link href="/sign-up">Get Elucen free</Link>
+                <Link href="/sign-up" className="group">
+                  Get Elucen free
+                  <ArrowRight className="size-4 transition-transform duration-300 ease-out group-hover:translate-x-0.5" aria-hidden />
+                </Link>
               </Button>
               <Button asChild size="lg" variant="secondary" className="h-11 rounded-lg px-6 text-[15px]">
                 <a href="#how-it-works">See how it works</a>
@@ -127,9 +130,9 @@ export function LandingPage() {
           </Reveal>
 
           {/* Live product demo */}
-          <Reveal delay={220} className="mx-auto mt-16 max-w-6xl">
-            <HeroDemo />
-          </Reveal>
+          <div className="mx-auto mt-16 max-w-6xl">
+            <HeroStage />
+          </div>
         </section>
 
         {/* ---------------------------------------------------------------- sources */}
@@ -211,9 +214,9 @@ export function LandingPage() {
                 </Link>
               </Reveal>
             </div>
-            <Reveal delay={80} className="mt-12">
+            <div className="mt-12">
               <UseCaseCards />
-            </Reveal>
+            </div>
           </div>
         </section>
 
@@ -288,5 +291,6 @@ export function LandingPage() {
         </div>
       </footer>
     </div>
+    </SmoothScroll>
   );
 }
