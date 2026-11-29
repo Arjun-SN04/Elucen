@@ -8,6 +8,7 @@ answer, because an answer can take many seconds.
 """
 
 import asyncio
+import re
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -418,19 +419,17 @@ async def answer_stream(
                 UsageKind.chat,
             )
         )
-        suggestions = await _followups(ai, question, answer, request, usage)
-        if suggestions:
-            yield AnswerEvent("suggestions", {"questions": suggestions})
         message_id = await _save_answer(
             sessionmaker,
             request,
             answer,
             citations,
             result,
-            suggestions=suggestions,
             latency_ms=int((time.monotonic() - started) * 1000),
             usage=usage,
         )
+        # `done` goes out as soon as the answer is saved, so the user can ask the next question;
+        # follow-up suggestions arrive afterwards and are added to the saved message.
         yield AnswerEvent(
             "done",
             {
@@ -440,6 +439,12 @@ async def answer_stream(
                 "tokens_out": result.tokens_out,
             },
         )
+        followup_usage: list[UsageEvent] = []
+        suggestions = await _followups(ai, question, answer, request, followup_usage)
+        if suggestions:
+            await _save_suggestions(sessionmaker, message_id, suggestions)
+            yield AnswerEvent("suggestions", {"questions": suggestions, "message_id": str(message_id)})
+        await _save_usage(sessionmaker, followup_usage)
     except LLMError as exc:
         await _save_usage(sessionmaker, usage)
         yield AnswerEvent("error", {"message": str(exc)})
@@ -469,6 +474,14 @@ async def _needs_web(ai: AIServices, query: str, request: AnswerRequest, usage: 
     return result.text.strip().upper().startswith("Y")
 
 
+# A safety net for suggestions written as the assistant asking the user ("What would you like…?").
+_ADDRESSED_TO_USER = re.compile(
+    r"\b(would you like|are you (most )?interested|can you (give|share|tell me)|do you (want|need|have)"
+    r"|how can i (help|assist)|your (question|research|interests?)|you'?d like)\b",
+    re.IGNORECASE,
+)
+
+
 async def _followups(
     ai: AIServices, question: str, answer: str, request: AnswerRequest, usage: list[UsageEvent]
 ) -> list[str]:
@@ -476,7 +489,7 @@ async def _followups(
     if not answer:
         return []
     try:
-        result = await ai.fast.complete(followup_messages(question, answer), max_tokens=160)
+        result = await ai.fast.complete(followup_messages(question, answer), max_tokens=400)
     except Exception:
         log.warning("followups_failed", conversation_id=str(request.conversation_id))
         return []
@@ -490,8 +503,14 @@ async def _followups(
             UsageKind.chat,
         )
     )
+    if result.text.strip().upper().startswith("NONE"):
+        return []
     asked = question.strip().lower().rstrip("?")
-    return [q for q in parse_questions(result.text) if q.lower().rstrip("?") != asked]
+    return [
+        q
+        for q in parse_questions(result.text)
+        if q.lower().rstrip("?") != asked and not _ADDRESSED_TO_USER.search(q)
+    ]
 
 
 async def _page_starts(
@@ -505,6 +524,16 @@ async def _page_starts(
             select(Source.id, Source.metadata_["page_starts"]).where(Source.id.in_(source_ids))
         )
         return {sid: [int(x) for x in starts] for sid, starts in rows.all() if isinstance(starts, list)}
+
+
+async def _save_suggestions(
+    sessionmaker: async_sessionmaker[AsyncSession], message_id: uuid.UUID, suggestions: list[str]
+) -> None:
+    async with sessionmaker() as session:
+        message = await session.get(Message, message_id)
+        if message is not None:
+            message.suggestions = suggestions
+            await session.commit()
 
 
 async def _save_usage(sessionmaker: async_sessionmaker[AsyncSession], usage: list[UsageEvent]) -> None:

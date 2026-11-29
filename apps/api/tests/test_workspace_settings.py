@@ -125,7 +125,7 @@ async def test_web_search_answer_cites_the_web_page(client: httpx.AsyncClient, t
     wid = await create_workspace(client, tokens, ALICE)
     events = await _ask(client, tokens, wid, "What is Webonly007?", web_search=True)
     names = [e for e, _ in events]
-    assert names[0] == "retrieval" and names[-1] == "done", events
+    assert names[0] == "retrieval" and names[-2:] == ["done", "suggestions"], events
     retrieval = events[0][1]
     assert retrieval["web_search"] is True
     assert any(c["source_type"] == "web" for c in retrieval["candidates"])
@@ -185,7 +185,7 @@ async def test_general_chat_answers_without_sources(client: httpx.AsyncClient, t
     answer = "".join(d["text"] for e, d in events if e == "token")
     assert "photosynthesis" in answer and "couldn't find" not in answer
     assert dict(events)["citations"]["citations"] == []
-    assert events[-1][0] == "done"
+    assert [e for e, _ in events][-2:] == ["done", "suggestions"]
 
 
 async def test_general_chat_searches_the_web_when_needed(

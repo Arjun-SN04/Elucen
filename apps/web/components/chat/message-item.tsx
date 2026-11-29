@@ -3,12 +3,12 @@
 import type { Citation } from "@elucen/api-client";
 import { CopyButton, CopyButtonIcon } from "@animate-ui/react/primitives/buttons/copy";
 import { Slide } from "@animate-ui/react/primitives/effects/slide";
-import { ShimmeringText } from "@animate-ui/react/primitives/texts/shimmering";
 import { Check, Copy, CornerDownRight, RefreshCw, ThumbsDown, ThumbsUp } from "lucide-react";
 
 import { LogoMark } from "@/components/brand/logo";
 import { AnswerMarkdown } from "@/components/chat/answer-markdown";
 import { citationLocation, openCitation } from "@/components/chat/citation-pill";
+import { ThinkingAvatar, ThinkingIndicator } from "@/components/chat/thinking-indicator";
 import { SourceIcon } from "@/components/sources/source-icon";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -132,14 +132,12 @@ export function AssistantMessage({
       data-testid="assistant-message"
       aria-busy={streaming ?? false}
     >
-      <LogoMark className={cn("mt-0.5 size-7", streaming && "animate-pulse")} />
+      {streaming ? <ThinkingAvatar /> : <LogoMark className="mt-0.5 size-7" />}
       <div className="grid min-w-0 flex-1 gap-1">
       {content ? (
         <AnswerMarkdown text={content} citations={citations} />
       ) : (
-        <p className="pt-1 text-sm">
-          <ShimmeringText text={status ?? "Thinking…"} duration={1.4} />
-        </p>
+        <ThinkingIndicator status={status ?? "Thinking…"} />
       )}
       {!streaming && <CitedSources citations={citations} />}
       {!streaming && onAsk && suggestions && suggestions.length > 0 && (

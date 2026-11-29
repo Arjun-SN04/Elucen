@@ -211,7 +211,7 @@ class FakeChat:
             excerpt = messages[-1].content.split("<excerpt>", 1)[-1]
             first = next((s.strip() for s in re.split(r"(?<=[.!?])\s+", excerpt) if len(s.strip()) > 20), "")
             return f"A document about {first[:120].rstrip('.')}."
-        if "follow-up questions" in system:
+        if "what the user might ask next" in system:
             return (
                 "What else do the sources say about this?\n"
                 "Where is this discussed in more detail?\n"

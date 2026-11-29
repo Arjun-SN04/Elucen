@@ -65,7 +65,7 @@ async def test_answer_streams_with_citations_to_the_right_page(
     events = await _ask(client, tokens, wid, conversation["id"], "Which page mentions Marker007?")
     names = [name for name, _ in events]
     assert names[0] == "retrieval"
-    assert names[-3:] == ["citations", "suggestions", "done"]
+    assert names[-3:] == ["citations", "done", "suggestions"]
     assert "token" in names
 
     retrieval = events[0][1]

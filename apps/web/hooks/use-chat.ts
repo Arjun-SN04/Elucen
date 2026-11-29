@@ -197,6 +197,17 @@ export function useAnswerStream(workspaceId: string, conversationId: string) {
           ? `/v1/workspaces/${workspaceId}/conversations/${conversationId}/regenerate`
           : `/v1/workspaces/${workspaceId}/conversations/${conversationId}/messages`;
       let finished = false;
+      // Tokens arrive faster than the screen refreshes: buffer them and render once per frame.
+      let buffered = "";
+      let frame = 0;
+      const flush = () => {
+        frame = 0;
+        if (!buffered) return;
+        const text = buffered;
+        buffered = "";
+        setPending((p) => p && { ...p, text: p.text + text, status: "streaming" });
+      };
+      const detailKey = chatKeys.detail(workspaceId, conversationId);
       try {
         const token = await getApiToken();
         const stream = openStream<AnswerEvent>({
@@ -208,6 +219,10 @@ export function useAnswerStream(workspaceId: string, conversationId: string) {
           signal: controller.signal,
         });
         for await (const message of stream) {
+          if (message.event !== "token" && buffered) {
+            cancelAnimationFrame(frame);
+            flush();
+          }
           switch (message.event) {
             case "status":
               setPending(
@@ -220,14 +235,25 @@ export function useAnswerStream(workspaceId: string, conversationId: string) {
                   },
               );
               break;
-            case "suggestions":
-              setPending((p) => p && { ...p, suggestions: message.data.questions });
+            case "suggestions": {
+              // They arrive after `done`, for the answer that's already saved.
+              const { questions, message_id } = message.data;
+              qc.setQueryData<ConversationDetail>(detailKey, (old) =>
+                old
+                  ? {
+                      ...old,
+                      messages: old.messages.map((m) => (m.id === message_id ? { ...m, suggestions: questions } : m)),
+                    }
+                  : old,
+              );
               break;
+            }
             case "retrieval":
               setPending((p) => p && { ...p, candidates: message.data.candidates, status: "streaming" });
               break;
             case "token":
-              setPending((p) => p && { ...p, text: p.text + message.data.text, status: "streaming" });
+              buffered += message.data.text;
+              if (!frame) frame = requestAnimationFrame(flush);
               break;
             case "citations":
               setPending((p) => p && { ...p, citations: message.data.citations });
@@ -235,6 +261,10 @@ export function useAnswerStream(workspaceId: string, conversationId: string) {
             case "done":
               finished = true;
               setPending((p) => p && { ...p, status: "done" });
+              // The answer is saved: show the saved copy and free the composer right away.
+              await qc.invalidateQueries({ queryKey: detailKey });
+              if (!controller.signal.aborted) setPending((p) => (p && p.status === "done" ? null : p));
+              void qc.invalidateQueries({ queryKey: chatKeys.list(workspaceId) });
               break;
             case "error":
               finished = true;
@@ -251,6 +281,7 @@ export function useAnswerStream(workspaceId: string, conversationId: string) {
           error instanceof StreamError ? error.message : "Couldn't reach the server. Check your connection.";
         setPending((p) => p && { ...p, status: "error", error: message });
       } finally {
+        cancelAnimationFrame(frame);
         if (!controller.signal.aborted) {
           await qc.invalidateQueries({ queryKey: chatKeys.detail(workspaceId, conversationId) });
           void qc.invalidateQueries({ queryKey: chatKeys.list(workspaceId) });
