@@ -106,8 +106,12 @@ jobs:
         run: |
           cp .env.example .env
           sed -i "s|^BETTER_AUTH_SECRET=.*|BETTER_AUTH_SECRET=$(openssl rand -base64 32)|" .env
+          # Deterministic fake embeddings and answers: no AI provider keys in CI.
+          sed -i "s|^LLM_FAKE=.*|LLM_FAKE=true|" .env
       - name: Start stack
-        run: docker compose -f infra/docker-compose.yml up -d --build --wait postgres redis mailpit api web
+        run: |
+          docker compose -f infra/docker-compose.yml --env-file .env up -d --build --wait postgres redis minio mailpit api worker web
+          docker compose -f infra/docker-compose.yml --env-file .env run --rm minio-init
         timeout-minutes: 15
       - name: Wait for web and API
         run: |
@@ -115,14 +119,14 @@ jobs:
             curl -sf http://localhost:3000/api/auth/jwks >/dev/null && curl -sf http://localhost:8000/v1/ready >/dev/null && exit 0
             sleep 2
           done
-          docker compose -f infra/docker-compose.yml logs api web
+          docker compose -f infra/docker-compose.yml logs api worker web
           exit 1
       - run: pnpm --filter web e2e
         env:
           E2E_BASE_URL: http://localhost:3000
           MAILPIT_URL: http://localhost:8025
       - if: failure()
-        run: docker compose -f infra/docker-compose.yml logs api web
+        run: docker compose -f infra/docker-compose.yml logs api worker web
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
