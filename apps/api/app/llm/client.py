@@ -197,6 +197,10 @@ class FakeChat:
         system = "\n".join(m.content for m in messages if m.role == "system")
         if "standalone question" in system:
             return messages[-1].content.rsplit("Follow-up question:", 1)[-1].strip()
+        if "You summarize a document" in system:
+            excerpt = messages[-1].content.split("<excerpt>", 1)[-1]
+            first = next((s.strip() for s in re.split(r"(?<=[.!?])\s+", excerpt) if len(s.strip()) > 20), "")
+            return f"A document about {first[:120].rstrip('.')}."
         if "follow-up questions" in system:
             return (
                 "What else do the sources say about this?\n"

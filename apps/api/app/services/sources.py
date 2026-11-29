@@ -10,13 +10,15 @@ import uuid
 from dataclasses import dataclass
 from pathlib import PurePath
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError, Conflict, NotFound
 from app.db.base import utcnow, uuid7
 from app.db.models import Chunk, Source, SourceStatus, SourceType, Workspace
+from app.llm.client import ChatModel
 from app.rag.parsing.youtube import is_youtube_url
+from app.services.ingestion import EXCERPT_CHARS, write_summary
 from app.services.pagination import DEFAULT_LIMIT, decode_cursor, encode_cursor
 from app.storage.s3 import ObjectStorage
 
@@ -198,8 +200,10 @@ async def list_sources(
     cursor: str | None,
     limit: int = DEFAULT_LIMIT,
     status: SourceStatus | None = None,
+    source_type: SourceType | None = None,
+    tag: str | None = None,
 ) -> tuple[list[Source], str | None]:
-    """Newest first."""
+    """Newest first, optionally filtered by status, type and tag."""
     stmt = (
         select(Source)
         .where(Source.workspace_id == workspace_id, Source.archived_at.is_(None))
@@ -208,6 +212,10 @@ async def list_sources(
     )
     if status is not None:
         stmt = stmt.where(Source.status == status)
+    if source_type is not None:
+        stmt = stmt.where(Source.type == source_type)
+    if tag:
+        stmt = stmt.where(Source.tags.contains([tag.strip().lower()]))
     after = decode_cursor(cursor)
     if after is not None:
         stmt = stmt.where(Source.id < uuid.UUID(str(after.get("id"))))
@@ -223,6 +231,71 @@ async def retry_source(session: AsyncSession, workspace_id: uuid.UUID, source_id
     source.status = SourceStatus.pending
     source.progress = 0
     source.error = None
+    await session.flush()
+    return source
+
+
+async def update_source(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    source_id: uuid.UUID,
+    *,
+    title: str | None,
+    tags: list[str] | None,
+) -> Source:
+    source = await get_source(session, workspace_id, source_id)
+    if title is not None and title != source.title:
+        source.title = title
+        # Keep the member's title when the source is re-fetched.
+        source.metadata_ = {**(source.metadata_ or {}), "title_locked": True}
+    if tags is not None:
+        source.tags = list(dict.fromkeys(t for t in tags if t))
+    await session.flush()
+    return source
+
+
+async def tag_counts(session: AsyncSession, workspace_id: uuid.UUID) -> list[tuple[str, int]]:
+    """Every tag in use, with how many sources carry it, most used first."""
+    tag = func.jsonb_array_elements_text(Source.tags).table_valued("value").alias("tag")
+    rows = await session.execute(
+        select(tag.c.value, func.count())
+        .select_from(Source)
+        .join(tag, true())
+        .where(Source.workspace_id == workspace_id, Source.archived_at.is_(None))
+        .group_by(tag.c.value)
+        .order_by(func.count().desc(), tag.c.value)
+    )
+    return [(str(name), int(count)) for name, count in rows.all()]
+
+
+async def refresh_source(session: AsyncSession, workspace_id: uuid.UUID, source_id: uuid.UUID) -> Source:
+    """Fetch a web page or video again. Its passages keep answering until the new ones are ready."""
+    source = await get_source(session, workspace_id, source_id)
+    if source.type not in (SourceType.url, SourceType.youtube):
+        raise Conflict("Only web pages and videos can be re-fetched.", code="not_refreshable")
+    if source.status in (SourceStatus.pending, SourceStatus.processing):
+        raise Conflict("This source is already being processed.", code="in_progress")
+    source.status = SourceStatus.pending
+    source.progress = 0
+    source.error = None
+    await session.flush()
+    return source
+
+
+async def summarize_source(
+    session: AsyncSession, fast_chat: ChatModel, workspace_id: uuid.UUID, source_id: uuid.UUID
+) -> Source:
+    """Write (or rewrite) a ready source's summary from the start of its text."""
+    source = await get_source(session, workspace_id, source_id)
+    if source.status != SourceStatus.ready:
+        raise Conflict("The source isn't ready yet.", code="not_ready")
+    text = await get_source_text(session, workspace_id, source_id)
+    summary = await write_summary(fast_chat, source.title, (text or "")[:EXCERPT_CHARS])
+    if not summary:
+        raise AppError(
+            "Couldn't write a summary right now. Please try again.", code="summary_failed", status_code=503
+        )
+    source.summary = summary
     await session.flush()
     return source
 

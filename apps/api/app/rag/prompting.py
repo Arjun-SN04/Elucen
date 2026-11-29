@@ -12,7 +12,7 @@ from html import escape
 from typing import Any
 
 from app.llm.client import ChatMessage
-from app.llm.prompts import ANSWER, ANSWER_WEB, CONDENSE, FOLLOWUP, SUGGEST, load_prompt
+from app.llm.prompts import ANSWER, ANSWER_WEB, CONDENSE, FOLLOWUP, SUGGEST, SUMMARY, load_prompt
 from app.rag.retrieval import ContextItem
 from app.rag.web_search import WebResult
 
@@ -156,6 +156,17 @@ def suggest_messages(title: str, excerpt: str) -> list[ChatMessage]:
         ChatMessage("system", load_prompt(SUGGEST)),
         ChatMessage("user", f'Document: "{title}"\n\n<excerpt>\n{_neutralise(excerpt)}\n</excerpt>'),
     ]
+
+
+def summary_messages(title: str, excerpt: str) -> list[ChatMessage]:
+    return [
+        ChatMessage("system", load_prompt(SUMMARY)),
+        ChatMessage("user", f'Document: "{title}"\n\n<excerpt>\n{_neutralise(excerpt)}\n</excerpt>'),
+    ]
+
+
+def clean_summary(text: str) -> str:
+    return tidy_dashes(" ".join(text.split()))[:600]
 
 
 def followup_messages(question: str, answer: str) -> list[ChatMessage]:

@@ -1,18 +1,28 @@
 "use client";
 
-import { ArrowLeft, ExternalLink, MessageSquare, RotateCw, Trash2 } from "lucide-react";
+import { ArrowLeft, ExternalLink, MessageSquare, Pencil, RefreshCw, RotateCw, Sparkles, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDeleteSource } from "@/components/sources/confirm-delete-source";
+import { EditSourceDialog, TagPill } from "@/components/sources/edit-source-dialog";
 import { SourceIcon, SourceStatus, sourceTypeLabel } from "@/components/sources/source-icon";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentWorkspace } from "@/components/workspace/workspace-context";
-import { isProcessing, useRetrySource, useSource, useSourceChunks, useSourceText } from "@/hooks/use-sources";
+import {
+  canRefresh,
+  isProcessing,
+  useRefreshSource,
+  useRetrySource,
+  useSource,
+  useSourceChunks,
+  useSourceText,
+  useSummarizeSource,
+} from "@/hooks/use-sources";
 import { asLocator, formatBytes, formatTimestamp, locationLabel } from "@/lib/locator";
 import { atLeast } from "@/lib/roles";
 
@@ -39,6 +49,9 @@ export function SourceDetail({ sourceId }: { sourceId: string }) {
   const retry = useRetrySource(workspace.id);
   const [showAll, setShowAll] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const refresh = useRefreshSource(workspace.id);
+  const summarize = useSummarizeSource(workspace.id);
   const back = `/w/${workspace.id}/sources`;
 
   if (source.isPending) {
@@ -80,8 +93,11 @@ export function SourceDetail({ sourceId }: { sourceId: string }) {
           <SourceIcon type={s.type} className="mt-1.5 size-5" />
           <div className="min-w-0">
             <h1 className="text-2xl font-semibold tracking-tight break-words">{s.title}</h1>
-            <div className="mt-2">
+            <div className="mt-2 flex flex-wrap items-center gap-2">
               <SourceStatus source={s} />
+              {(s.tags ?? []).map((t) => (
+                <TagPill key={t} tag={t} />
+              ))}
             </div>
           </div>
         </div>
@@ -101,6 +117,25 @@ export function SourceDetail({ sourceId }: { sourceId: string }) {
               <RotateCw className="size-4" aria-hidden /> Retry
             </Button>
           )}
+          {canEdit && canRefresh(s) && (
+            <Button
+              variant="outline"
+              disabled={refresh.isPending}
+              onClick={() =>
+                refresh.mutate(s.id, {
+                  onSuccess: () => toast.success("Fetching it again…"),
+                  onError: (error) => toast.error(error.message),
+                })
+              }
+            >
+              <RefreshCw className="size-4" aria-hidden /> Re-fetch
+            </Button>
+          )}
+          {canEdit && (
+            <Button variant="outline" size="icon" aria-label="Edit name and tags" onClick={() => setEditing(true)}>
+              <Pencil className="size-4" />
+            </Button>
+          )}
           {canEdit && (
             <Button variant="outline" size="icon" aria-label="Delete source" onClick={() => setConfirmDelete(true)}>
               <Trash2 className="size-4" />
@@ -113,6 +148,32 @@ export function SourceDetail({ sourceId }: { sourceId: string }) {
         <p className="border-destructive/40 bg-destructive/5 text-destructive rounded-md border p-3 text-sm">{s.error}</p>
       )}
 
+      {ready && (s.summary || canEdit) && (
+        <Card className="bg-muted/30">
+          <CardContent className="flex gap-3 pt-6">
+            <Sparkles className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
+            <div className="grid min-w-0 flex-1 gap-2">
+              {s.summary ? (
+                <p className="text-[15px] leading-relaxed">{s.summary}</p>
+              ) : (
+                <p className="text-muted-foreground text-sm">No summary yet.</p>
+              )}
+              {canEdit && (
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="text-muted-foreground h-auto w-fit p-0 text-xs"
+                  disabled={summarize.isPending}
+                  onClick={() => summarize.mutate(s.id, { onError: (error) => toast.error(error.message) })}
+                >
+                  {summarize.isPending ? "Writing…" : s.summary ? "Rewrite summary" : "Write a summary"}
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardContent className="pt-6">
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -122,6 +183,9 @@ export function SourceDetail({ sourceId }: { sourceId: string }) {
             {s.size_bytes ? <Meta label="Size" value={formatBytes(s.size_bytes)} /> : null}
             <Meta label="Passages" value={ready ? s.chunk_count : "Not yet"} />
             <Meta label="Added" value={dateFormat.format(new Date(s.created_at))} />
+            {typeof s.metadata.fetched_at === "string" && (
+              <Meta label="Last fetched" value={dateFormat.format(new Date(s.metadata.fetched_at))} />
+            )}
             {s.uri && (
               <div className="col-span-2 grid gap-0.5">
                 <dt className="text-muted-foreground text-xs">Link</dt>
@@ -210,6 +274,7 @@ export function SourceDetail({ sourceId }: { sourceId: string }) {
         </details>
       )}
 
+      <EditSourceDialog workspaceId={workspace.id} source={editing ? s : null} onOpenChange={setEditing} />
       <ConfirmDeleteSource
         workspaceId={workspace.id}
         source={confirmDelete ? s : null}

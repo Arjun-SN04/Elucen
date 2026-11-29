@@ -64,12 +64,17 @@ class Source(UUIDPrimaryKey, Timestamps, Base):
     # don't load it.
     text: Mapped[str | None] = deferred(mapped_column(Text))
     chunk_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Short labels members use to group and filter sources.
+    tags: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    # A two or three sentence AI summary, written during ingestion.
+    summary: Mapped[str | None] = mapped_column(Text)
     created_by: Mapped[str] = mapped_column(Text)
     archived_at: Mapped[datetime | None]
 
     __table_args__ = (
         Index("ix_sources_workspace_id_id", "workspace_id", "id"),
         Index("ix_sources_workspace_id_content_hash", "workspace_id", "content_hash"),
+        Index("ix_sources_tags", "tags", postgresql_using="gin"),
     )
 
 

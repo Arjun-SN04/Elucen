@@ -55,6 +55,8 @@ class SourceOut(ApiModel):
     duration_ms: int | None
     chunk_count: int
     metadata: dict[str, Any]
+    tags: list[str] = Field(default_factory=list)
+    summary: str | None = None
     created_by: str
     created_at: datetime
     updated_at: datetime
@@ -78,6 +80,8 @@ class SourceOut(ApiModel):
             duration_ms=source.duration_ms,
             chunk_count=source.chunk_count,
             metadata=metadata,
+            tags=list(source.tags or []),
+            summary=source.summary,
             created_by=source.created_by,
             created_at=source.created_at,
             updated_at=source.updated_at,
@@ -110,3 +114,18 @@ class SuggestedQuestion(ApiModel):
 
 class SuggestedQuestionsOut(ApiModel):
     items: list[SuggestedQuestion]
+
+
+Tag = Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, min_length=1, max_length=32)]
+
+
+class SourceUpdate(ApiModel):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)] | None = (
+        None
+    )
+    tags: Annotated[list[Tag], Field(max_length=10)] | None = None
+
+
+class TagCount(ApiModel):
+    tag: str
+    count: int

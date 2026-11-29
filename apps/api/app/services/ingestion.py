@@ -16,6 +16,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.events import EventBus
+from app.db.base import utcnow
 from app.db.models import Chunk, Source, SourceStatus, SourceType, UsageEvent, UsageKind
 from app.llm.client import ChatModel, LLMError
 from app.rag.chunking import ChunkedDocument, chunk_document, embedding_text
@@ -26,14 +27,14 @@ from app.rag.parsing.sniff import detect_file_type
 from app.rag.parsing.text import decode_text, parse_text
 from app.rag.parsing.web import parse_url
 from app.rag.parsing.youtube import parse_youtube
-from app.rag.prompting import parse_questions, suggest_messages
+from app.rag.prompting import clean_summary, parse_questions, suggest_messages, summary_messages
 from app.rag.types import ParsedDocument, ParseError
 from app.storage.s3 import ObjectStorage
 
 log = structlog.get_logger(__name__)
 
 GENERIC_ERROR = "Something went wrong while processing this source. Try again."
-_SUGGEST_EXCERPT_CHARS = 6000
+EXCERPT_CHARS = 6000
 
 
 @dataclass(frozen=True)
@@ -127,14 +128,26 @@ async def _embed(
     return vectors, tokens, model
 
 
-async def _suggest_questions(deps: IngestionDeps, title: str, chunked: ChunkedDocument) -> list[str]:
+def _excerpt(chunked: ChunkedDocument) -> str:
     excerpt = ""
     for chunk in chunked.chunks:
-        if len(excerpt) + len(chunk.content) > _SUGGEST_EXCERPT_CHARS:
+        if len(excerpt) + len(chunk.content) > EXCERPT_CHARS:
             break
         excerpt += chunk.content + "\n\n"
-    if not excerpt:
-        excerpt = chunked.text[:_SUGGEST_EXCERPT_CHARS]
+    return excerpt or chunked.text[:EXCERPT_CHARS]
+
+
+async def write_summary(fast_chat: ChatModel, title: str, excerpt: str) -> str | None:
+    """A short summary of a source. Best effort: None when the model fails."""
+    try:
+        result = await fast_chat.complete(summary_messages(title, excerpt), max_tokens=220)
+    except LLMError:
+        return None
+    return clean_summary(result.text) or None
+
+
+async def _suggest_questions(deps: IngestionDeps, title: str, chunked: ChunkedDocument) -> list[str]:
+    excerpt = _excerpt(chunked)
     try:
         result = await deps.fast_chat.complete(suggest_messages(title, excerpt), max_tokens=200)
     except LLMError:
@@ -175,6 +188,22 @@ async def ingest(deps: IngestionDeps, source_id: uuid.UUID) -> None:
             doc = await parse_url(source.uri or "")
             content_hash = hashlib.sha256(" ".join(s.text for s in doc.segments).encode()).hexdigest()
 
+        if source.content_hash == content_hash and source.chunk_count > 0:
+            # A re-fetch found the same content: keep the existing passages, nothing to embed.
+            async with deps.sessionmaker() as session, session.begin():
+                current = await session.get(Source, source_id, with_for_update=True)
+                if current is None or current.archived_at is not None:
+                    return
+                current.metadata_ = {**(current.metadata_ or {}), "fetched_at": utcnow().isoformat()}
+                current.status = SourceStatus.ready
+                current.progress = 100
+                current.error = None
+            await progress.publish(
+                SourceStatus.ready, 100, "Up to date", title=source.title, chunk_count=source.chunk_count
+            )
+            bound.info("source_unchanged")
+            return
+
         async with deps.sessionmaker() as session:
             duplicate = await _find_duplicate(session, source, content_hash)
         if duplicate is not None:
@@ -187,8 +216,12 @@ async def ingest(deps: IngestionDeps, source_id: uuid.UUID) -> None:
             raise ParseError("No text could be extracted from this source.")
 
         vectors, embed_tokens, embed_model = await _embed(deps, title, chunked, progress)
-        questions = await _suggest_questions(deps, title, chunked)
+        questions, summary = await asyncio.gather(
+            _suggest_questions(deps, title, chunked), write_summary(deps.fast_chat, title, _excerpt(chunked))
+        )
         metadata.update(doc.metadata)
+        if not source.type.is_file:
+            metadata["fetched_at"] = utcnow().isoformat()
         if chunked.page_starts:
             metadata["page_starts"] = chunked.page_starts
         if questions:
@@ -218,6 +251,8 @@ async def ingest(deps: IngestionDeps, source_id: uuid.UUID) -> None:
             current.content_hash = content_hash
             current.chunk_count = len(chunked.chunks)
             current.metadata_ = metadata
+            if summary:
+                current.summary = summary
             current.status = SourceStatus.ready
             current.progress = 100
             current.error = None

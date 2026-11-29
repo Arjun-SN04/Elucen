@@ -6,6 +6,7 @@ from fastapi import APIRouter, Query, Request, status
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from app.core.deps import (
+    AIDep,
     EditorCtx,
     EventBusDep,
     JobQueueDep,
@@ -15,7 +16,7 @@ from app.core.deps import (
     ViewerCtx,
 )
 from app.core.errors import AppError
-from app.db.models import SourceStatus
+from app.db.models import SourceStatus, SourceType
 from app.rag.parsing.web import ensure_public_url
 from app.rag.types import ParseError
 from app.schemas.common import Page
@@ -26,7 +27,9 @@ from app.schemas.source import (
     SourceCreate,
     SourceOut,
     SourceTextOut,
+    SourceUpdate,
     SuggestedQuestionsOut,
+    TagCount,
     UploadUrlOut,
     UploadUrlRequest,
 )
@@ -103,9 +106,11 @@ async def list_sources(
     cursor: str | None = None,
     limit: Limit = DEFAULT_LIMIT,
     status: SourceStatus | None = None,
+    type: SourceType | None = None,
+    tag: Annotated[str | None, Query(max_length=32)] = None,
 ) -> Page[SourceOut]:
     items, next_cursor = await svc.list_sources(
-        session, ctx.workspace.id, cursor=cursor, limit=limit, status=status
+        session, ctx.workspace.id, cursor=cursor, limit=limit, status=status, source_type=type, tag=tag
     )
     return Page(items=[SourceOut.build(s) for s in items], next_cursor=next_cursor)
 
@@ -113,6 +118,41 @@ async def list_sources(
 @router.get("/sources/{source_id}", operation_id="getSource")
 async def get_source(source_id: uuid.UUID, ctx: ViewerCtx, session: SessionDep) -> SourceOut:
     return SourceOut.build(await svc.get_source(session, ctx.workspace.id, source_id))
+
+
+@router.patch("/sources/{source_id}", operation_id="updateSource")
+async def update_source(
+    source_id: uuid.UUID, body: SourceUpdate, ctx: EditorCtx, session: SessionDep
+) -> SourceOut:
+    """Rename a source or set its tags."""
+    source = await svc.update_source(session, ctx.workspace.id, source_id, title=body.title, tags=body.tags)
+    await session.commit()
+    return SourceOut.build(source)
+
+
+@router.get("/source-tags", operation_id="listSourceTags")
+async def list_tags(ctx: ViewerCtx, session: SessionDep) -> list[TagCount]:
+    """Tags in use in this workspace, most used first."""
+    return [TagCount(tag=t, count=n) for t, n in await svc.tag_counts(session, ctx.workspace.id)]
+
+
+@router.post("/sources/{source_id}/refresh", operation_id="refreshSource")
+async def refresh_source(
+    source_id: uuid.UUID, ctx: EditorCtx, session: SessionDep, jobs: JobQueueDep
+) -> SourceOut:
+    """Fetch a web page or YouTube video again and re-index it if it changed."""
+    source = await svc.refresh_source(session, ctx.workspace.id, source_id)
+    await session.commit()
+    jobs.enqueue_ingest(source.id)
+    return SourceOut.build(source)
+
+
+@router.post("/sources/{source_id}/summary", operation_id="summarizeSource")
+async def summarize_source(source_id: uuid.UUID, ctx: EditorCtx, session: SessionDep, ai: AIDep) -> SourceOut:
+    """Write a fresh AI summary for a ready source."""
+    source = await svc.summarize_source(session, ai.fast, ctx.workspace.id, source_id)
+    await session.commit()
+    return SourceOut.build(source)
 
 
 @router.delete("/sources/{source_id}", status_code=status.HTTP_204_NO_CONTENT, operation_id="deleteSource")

@@ -10,6 +10,7 @@ ANSWER_WEB = "answer_web_v1"
 CONDENSE = "condense_v1"
 FOLLOWUP = "followup_v1"
 SUGGEST = "suggest_v1"
+SUMMARY = "summary_v1"
 
 
 @cache

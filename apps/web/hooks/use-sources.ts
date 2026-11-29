@@ -245,3 +245,48 @@ export function useDeleteSource(workspaceId: string) {
     },
   });
 }
+
+export function useUpdateSource(workspaceId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ sourceId, ...body }: { sourceId: string } & Schemas["SourceUpdate"]) =>
+      unwrap(
+        await api.PATCH("/v1/workspaces/{workspace_id}/sources/{source_id}", {
+          params: path(workspaceId, sourceId),
+          body,
+        }),
+      ),
+    onSuccess: (source) => patchSourceCaches(qc, workspaceId, source.id, () => source),
+  });
+}
+
+export function useRefreshSource(workspaceId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (sourceId: string) =>
+      unwrap(
+        await api.POST("/v1/workspaces/{workspace_id}/sources/{source_id}/refresh", {
+          params: path(workspaceId, sourceId),
+        }),
+      ),
+    onSuccess: (source) => patchSourceCaches(qc, workspaceId, source.id, () => source),
+  });
+}
+
+export function useSummarizeSource(workspaceId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (sourceId: string) =>
+      unwrap(
+        await api.POST("/v1/workspaces/{workspace_id}/sources/{source_id}/summary", {
+          params: path(workspaceId, sourceId),
+        }),
+      ),
+    onSuccess: (source) => patchSourceCaches(qc, workspaceId, source.id, () => source),
+  });
+}
+
+/** Web pages and videos can be fetched again; files can't. */
+export function canRefresh(source: Pick<Source, "type" | "status">): boolean {
+  return (source.type === "url" || source.type === "youtube") && !isProcessing(source);
+}
