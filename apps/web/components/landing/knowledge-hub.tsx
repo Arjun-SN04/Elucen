@@ -1,37 +1,83 @@
-import { CheckCircle2, FileText, FileType2, Globe, Hash, PlayCircle, type LucideIcon } from "lucide-react";
+"use client";
+
+import { Check, FileText, Globe, Hash, PlayCircle, type LucideIcon } from "lucide-react";
+import { motion, useInView, useReducedMotion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
 
 import { LogoMark } from "@/components/brand/logo";
 
-const SOURCES: { icon: LucideIcon; tone: string; name: string; meta: string }[] = [
-  { icon: FileText, tone: "text-red-500", name: "Annual report 2026.pdf", meta: "148 pages" },
-  { icon: FileType2, tone: "text-blue-600 dark:text-blue-400", name: "Team handbook.docx", meta: "36 pages" },
-  { icon: Globe, tone: "text-emerald-600 dark:text-emerald-400", name: "Help center", meta: "212 articles" },
-  { icon: PlayCircle, tone: "text-rose-600 dark:text-rose-400", name: "All-hands recording", meta: "54 min" },
-  { icon: Hash, tone: "text-muted-foreground", name: "Meeting notes", meta: "1,240 notes" },
+const SOURCES: { icon: LucideIcon; name: string; meta: string }[] = [
+  { icon: FileText, name: "Annual report 2026.pdf", meta: "148 pages" },
+  { icon: FileText, name: "Team handbook.docx", meta: "36 pages" },
+  { icon: Globe, name: "Help center", meta: "212 articles" },
+  { icon: PlayCircle, name: "All-hands recording", meta: "54 min" },
+  { icon: Hash, name: "Meeting notes", meta: "1,240 notes" },
 ];
 
-/** One clean, app-like card: a workspace's sources, all indexed and ready. */
+const STEP_MS = 650;
+
+/** A workspace's sources that index themselves, one after another, when scrolled into view. */
 export function KnowledgeHub() {
+  const ref = useRef<HTMLDivElement>(null);
+  const inView = useInView(ref, { once: true, margin: "-20% 0px" });
+  const reduce = useReducedMotion() ?? false;
+  const [done, setDone] = useState(reduce ? SOURCES.length : 0);
+
+  useEffect(() => {
+    if (!inView || reduce) return;
+    const timers = SOURCES.map((_, i) => setTimeout(() => setDone(i + 1), STEP_MS * (i + 1)));
+    return () => timers.forEach(clearTimeout);
+  }, [inView, reduce]);
+
+  const passages = [612, 220, 891, 81, 212].slice(0, done).reduce((a, b) => a + b, 0);
+
   return (
-    <div className="bg-background overflow-hidden rounded-2xl border shadow-xl shadow-black/5">
+    <div ref={ref} className="bg-background overflow-hidden rounded-2xl border shadow-[0_24px_60px_-28px_rgba(0,0,0,0.25)]">
       <div className="flex items-center gap-3 border-b px-6 py-4">
         <LogoMark className="size-7" />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">Company knowledge</p>
-          <p className="text-muted-foreground text-xs">5 sources · 2,016 passages indexed</p>
+          <p className="text-muted-foreground text-xs tabular-nums">
+            {done}/{SOURCES.length} sources · {passages.toLocaleString()} passages indexed
+          </p>
         </div>
       </div>
       <ul className="divide-y">
-        {SOURCES.map(({ icon: Icon, tone, name, meta }) => (
-          <li key={name} className="flex items-center gap-3.5 px-6 py-3.5">
-            <Icon className={`size-4 shrink-0 ${tone}`} aria-hidden />
-            <span className="min-w-0 flex-1 truncate text-sm font-medium">{name}</span>
-            <span className="text-muted-foreground hidden text-sm tabular-nums sm:inline">{meta}</span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-              <CheckCircle2 className="size-3" aria-hidden /> Ready
-            </span>
-          </li>
-        ))}
+        {SOURCES.map(({ icon: Icon, name, meta }, i) => {
+          const ready = i < done;
+          const indexing = i === done && inView;
+          return (
+            <li key={name} className="relative flex items-center gap-3.5 px-6 py-3.5">
+              <span className="bg-muted/60 grid size-8 shrink-0 place-items-center rounded-lg border">
+                <Icon className="text-muted-foreground size-4" strokeWidth={1.75} aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{name}</span>
+                <span className="text-muted-foreground block text-xs">{meta}</span>
+              </span>
+              <span className="text-muted-foreground flex w-20 items-center justify-end gap-1.5 text-xs">
+                {ready ? (
+                  <motion.span initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} className="text-foreground flex items-center gap-1">
+                    <Check className="size-3.5" aria-hidden /> Ready
+                  </motion.span>
+                ) : indexing ? (
+                  "Indexing…"
+                ) : (
+                  "Queued"
+                )}
+              </span>
+              {indexing && (
+                <motion.span
+                  className="bg-foreground/80 absolute bottom-0 left-0 h-px"
+                  initial={{ width: "0%" }}
+                  animate={{ width: "100%" }}
+                  transition={{ duration: STEP_MS / 1000, ease: "linear" }}
+                  aria-hidden
+                />
+              )}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

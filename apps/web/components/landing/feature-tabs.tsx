@@ -15,7 +15,7 @@ function CitationVisual() {
     <div className="bg-background w-full max-w-md rounded-xl border shadow-xl shadow-black/5">
       <div className="flex items-center justify-between border-b px-5 py-3 text-sm">
         <span className="flex items-center gap-2 font-medium">
-          <FileText className="size-4 text-red-500" aria-hidden /> Market report 2026
+          <FileText className="text-muted-foreground size-4" strokeWidth={1.75} aria-hidden /> Market report 2026
         </span>
         <span className="text-muted-foreground tabular-nums">p. 14</span>
       </div>
@@ -52,10 +52,10 @@ function NoGuessVisual() {
 
 function TeamVisual() {
   const people = [
-    ["Priya Shah", "Owner", "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"],
-    ["Daniel Okafor", "Admin", "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200"],
-    ["Mei Tanaka", "Editor", "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200"],
-    ["Sam Rivera", "Viewer", "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"],
+    ["Priya Shah", "Owner", "bg-foreground text-background"],
+    ["Daniel Okafor", "Admin", "border text-foreground"],
+    ["Mei Tanaka", "Editor", "border text-muted-foreground"],
+    ["Sam Rivera", "Viewer", "border text-muted-foreground"],
   ];
   return (
     <div className="bg-background w-full max-w-md rounded-xl border shadow-xl shadow-black/5">

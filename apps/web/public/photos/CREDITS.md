@@ -11,3 +11,6 @@ Photos from [Unsplash](https://unsplash.com), used under the [Unsplash License](
 | team.webp | Jud Mackrill | https://unsplash.com/photos/Of_m3hMsoAA |
 | review.webp | Olena Kholina | https://unsplash.com/photos/MhqUBTxQ3Hw |
 | laptop.webp | Howard Bouchevereau | https://unsplash.com/photos/RSCirJ70NDM |
+| clouds.webp | Pascal Debrunner | https://unsplash.com/photos/3jacF_oRSQA |
+| watercolor.webp | Smithsonian | https://unsplash.com/photos/k1OoIILF9yo |
+| fog.webp | Zetong Li | https://unsplash.com/photos/Uu1MoLHczCo |

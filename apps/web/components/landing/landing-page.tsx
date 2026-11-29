@@ -1,31 +1,53 @@
 import {
+  AlignLeft,
   ArrowRight,
   FileText,
   FileType2,
   Globe,
   Hash,
+  MessageSquare,
   PlayCircle,
+  Quote,
+  Upload,
   type LucideIcon,
 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 
-import { Logo, LogoMark } from "@/components/brand/logo";
+import { Logo } from "@/components/brand/logo";
 import { FeatureTabs } from "@/components/landing/feature-tabs";
+import { HeroDemo } from "@/components/landing/hero-demo";
 import { KnowledgeHub } from "@/components/landing/knowledge-hub";
-import { ProductWindow } from "@/components/landing/product-window";
+import { PhotoBackdrop } from "@/components/landing/photo-backdrop";
 import { Reveal } from "@/components/landing/reveal";
 import { SiteHeader } from "@/components/landing/site-header";
 import { UseCaseCards } from "@/components/landing/use-case-cards";
 import { Button } from "@/components/ui/button";
 
-const SOURCE_TILES: { icon: LucideIcon; label: string; tone: string }[] = [
-  { icon: FileText, label: "PDF", tone: "text-red-500" },
-  { icon: FileType2, label: "Word", tone: "text-blue-600" },
-  { icon: Hash, label: "Markdown", tone: "text-stone-600 dark:text-stone-300" },
-  { icon: FileText, label: "Text", tone: "text-stone-600 dark:text-stone-300" },
-  { icon: Globe, label: "Web pages", tone: "text-emerald-600" },
-  { icon: PlayCircle, label: "YouTube", tone: "text-rose-600" },
+const SOURCE_TILES: { icon: LucideIcon; label: string }[] = [
+  { icon: FileText, label: "PDF" },
+  { icon: FileType2, label: "Word" },
+  { icon: Hash, label: "Markdown" },
+  { icon: AlignLeft, label: "Plain text" },
+  { icon: Globe, label: "Web pages" },
+  { icon: PlayCircle, label: "YouTube" },
+];
+
+const POINTS: { icon: LucideIcon; title: string; text: string }[] = [
+  {
+    icon: Upload,
+    title: "Drop it in",
+    text: "Upload files up to 50 MB or paste a link. A live progress bar shows each source being read and indexed.",
+  },
+  {
+    icon: MessageSquare,
+    title: "Ask in plain language",
+    text: "Ask a question and follow up naturally. Elucen finds the right passages, even when the words differ.",
+  },
+  {
+    icon: Quote,
+    title: "See the evidence",
+    text: "Every claim links to its passage. One click opens the original, highlighted at the right page.",
+  },
 ];
 
 const FAQ = [
@@ -58,10 +80,16 @@ function SectionTitle({ title, text, align = "center" }: { title: string; text?:
   );
 }
 
-function Point({ title, text }: { title: string; text: string }) {
+function Point({ icon: Icon, step, title, text }: { icon: LucideIcon; step: number; title: string; text: string }) {
   return (
-    <div>
-      <h3 className="text-lg font-semibold tracking-tight">{title}</h3>
+    <div className="group h-full p-8">
+      <div className="flex items-center justify-between">
+        <span className="bg-muted/60 grid size-10 place-items-center rounded-xl border transition-transform duration-300 group-hover:-translate-y-0.5">
+          <Icon className="text-foreground/80 size-[18px]" strokeWidth={1.75} aria-hidden />
+        </span>
+        <span className="text-muted-foreground font-mono text-xs tabular-nums">0{step}</span>
+      </div>
+      <h3 className="mt-6 text-lg font-semibold tracking-tight">{title}</h3>
       <p className="text-muted-foreground mt-2 leading-relaxed">{text}</p>
     </div>
   );
@@ -97,44 +125,31 @@ export function LandingPage() {
             </div>
           </Reveal>
 
-          {/* Product window over a wallpaper photo */}
+          {/* Live product demo */}
           <Reveal delay={220} className="mx-auto mt-16 max-w-6xl">
-            <div className="relative overflow-hidden rounded-2xl px-4 pt-10 pb-0 sm:px-12 sm:pt-16">
-              <Image
-                src="/photos/library.webp"
-                alt=""
-                fill
-                priority
-                sizes="(min-width: 1152px) 1152px, 100vw"
-                className="object-cover"
-              />
-              <div className="absolute inset-0 bg-zinc-900/35" aria-hidden />
-              <div className="relative translate-y-2">
-                <ProductWindow />
-              </div>
-            </div>
+            <HeroDemo />
           </Reveal>
         </section>
 
         {/* ---------------------------------------------------------------- sources */}
         <section className="mx-auto max-w-6xl px-6 py-28">
           <SectionTitle title="Reads the sources you already have" />
-          <Reveal delay={80}>
-            <ul className="mt-12 flex flex-wrap justify-center gap-3" aria-label="Supported sources">
-              {SOURCE_TILES.map(({ icon: Icon, label, tone }) => (
-                <li key={label} className="bg-card flex w-28 flex-col items-center gap-2.5 rounded-2xl border py-5 shadow-sm">
-                  <span className="bg-muted grid size-11 place-items-center rounded-full">
-                    <Icon className={`size-5 ${tone}`} aria-hidden />
-                  </span>
-                  <span className="text-sm font-medium">{label}</span>
-                </li>
-              ))}
-            </ul>
-          </Reveal>
-          <div className="mt-16 grid gap-10 md:grid-cols-3">
-            <Reveal><Point title="Drop it in" text="Upload files up to 50 MB or paste a link. A live progress bar shows each source being read and indexed." /></Reveal>
-            <Reveal delay={80}><Point title="Ask in plain language" text="Ask a question and follow up naturally. Elucen finds the right passages, even when the words differ." /></Reveal>
-            <Reveal delay={160}><Point title="See the evidence" text="Every claim links to its passage. One click opens the original, highlighted at the right page." /></Reveal>
+          <div role="list" className="mt-12 flex flex-wrap justify-center gap-2.5" aria-label="Supported sources">
+            {SOURCE_TILES.map(({ icon: Icon, label }, i) => (
+              <Reveal key={label} delay={60 + i * 60}>
+                <div role="listitem" className="hover:border-foreground/25 flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-colors">
+                  <Icon className="text-muted-foreground size-4" strokeWidth={1.75} aria-hidden />
+                  {label}
+                </div>
+              </Reveal>
+            ))}
+          </div>
+          <div className="mt-20 grid gap-px overflow-hidden rounded-2xl border bg-border md:grid-cols-3">
+            {POINTS.map(({ icon, title, text }, i) => (
+              <Reveal key={title} delay={i * 80} className="bg-background h-full">
+                <Point icon={icon} step={i + 1} title={title} text={text} />
+              </Reveal>
+            ))}
           </div>
         </section>
 
@@ -166,7 +181,12 @@ export function LandingPage() {
               </ol>
             </div>
             <Reveal delay={120}>
-              <KnowledgeHub />
+              <div className="relative overflow-hidden rounded-[1.75rem] p-5 sm:p-10">
+                <PhotoBackdrop src="/photos/watercolor.webp" overlay="bg-white/0 dark:bg-black/50" />
+                <div className="relative">
+                  <KnowledgeHub />
+                </div>
+              </div>
             </Reveal>
           </div>
         </section>
@@ -219,27 +239,32 @@ export function LandingPage() {
         </section>
 
         {/* ---------------------------------------------------------------- closing */}
-        <section className="border-t bg-[#f7f6f3] px-6 py-28 text-center dark:bg-zinc-900/60">
-          <Reveal>
-            <LogoMark className="mx-auto size-14" />
-            <h2 className="mx-auto mt-8 max-w-3xl text-4xl leading-[1.05] font-bold tracking-[-0.035em] text-balance sm:text-6xl">
-              Know where it says so.
-            </h2>
-            <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
-              <Button asChild size="lg" className="h-11 rounded-lg px-6 text-[15px]">
-                <Link href="/sign-up">Get Elucen free</Link>
-              </Button>
-              <Button asChild size="lg" variant="secondary" className="h-11 rounded-lg px-6 text-[15px]">
-                <Link href="/sign-in">Sign in</Link>
-              </Button>
+        <section className="border-t px-6 py-20">
+          <Reveal className="mx-auto max-w-6xl">
+            <div className="relative overflow-hidden rounded-[1.75rem] px-6 py-24 text-center text-white sm:py-32">
+              <PhotoBackdrop src="/photos/fog.webp" position="center 40%" overlay="bg-gradient-to-b from-black/45 via-black/30 to-black/55" />
+              <div className="relative">
+                <h2 className="mx-auto max-w-3xl text-4xl leading-[1.05] font-bold tracking-[-0.035em] text-balance sm:text-6xl">
+                  Know where it says so.
+                </h2>
+                <p className="mx-auto mt-5 max-w-md text-lg text-white/80">Bring your sources. Get answers you can check.</p>
+                <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+                  <Button asChild size="lg" className="h-11 rounded-lg bg-white px-6 text-[15px] text-zinc-900 hover:bg-white/90">
+                    <Link href="/sign-up">Get Elucen free</Link>
+                  </Button>
+                  <Button asChild size="lg" variant="ghost" className="h-11 rounded-lg bg-white/10 px-6 text-[15px] text-white backdrop-blur-sm hover:bg-white/20 hover:text-white">
+                    <Link href="/sign-in">Sign in</Link>
+                  </Button>
+                </div>
+              </div>
             </div>
-            <figure className="text-muted-foreground mx-auto mt-14 max-w-xl">
-              <blockquote className="text-[17px] leading-relaxed italic">
-                &ldquo;Knowledge is of two kinds. We know a subject ourselves, or we know where we can find information upon it.&rdquo;
-              </blockquote>
-              <figcaption className="mt-3 text-sm">Samuel Johnson</figcaption>
-            </figure>
           </Reveal>
+          <figure className="text-muted-foreground mx-auto mt-14 max-w-xl text-center">
+            <blockquote className="text-[17px] leading-relaxed italic">
+              &ldquo;Knowledge is of two kinds. We know a subject ourselves, or we know where we can find information upon it.&rdquo;
+            </blockquote>
+            <figcaption className="mt-3 text-sm">Samuel Johnson</figcaption>
+          </figure>
         </section>
       </main>
 
