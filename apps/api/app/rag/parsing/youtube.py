@@ -8,10 +8,12 @@ import httpx
 from youtube_transcript_api import (
     CouldNotRetrieveTranscript,
     NoTranscriptFound,
+    RequestBlocked,
     TranscriptsDisabled,
     VideoUnavailable,
     YouTubeTranscriptApi,
 )
+from youtube_transcript_api.proxies import GenericProxyConfig
 
 from app.rag.types import ParsedDocument, ParseError, Segment
 
@@ -43,8 +45,9 @@ def is_youtube_url(url: str) -> bool:
     return youtube_video_id(url) is not None
 
 
-def _fetch_transcript(video_id: str) -> tuple[list[Segment], str]:
-    api = YouTubeTranscriptApi()
+def _fetch_transcript(video_id: str, proxy_url: str | None = None) -> tuple[list[Segment], str]:
+    proxy = GenericProxyConfig(http_url=proxy_url, https_url=proxy_url) if proxy_url else None
+    api = YouTubeTranscriptApi(proxy_config=proxy)
     try:
         transcripts = api.list(video_id)
         try:
@@ -56,6 +59,11 @@ def _fetch_transcript(video_id: str) -> tuple[list[Segment], str]:
         raise ParseError("This video has no transcript or captions, so it can't be imported.") from exc
     except VideoUnavailable as exc:
         raise ParseError("This video is unavailable or private.") from exc
+    except RequestBlocked as exc:  # includes IpBlocked
+        raise ParseError(
+            "YouTube is blocking transcript requests from this server. Try again later; "
+            "an administrator can route them through a proxy (YOUTUBE_PROXY_URL)."
+        ) from exc
     except CouldNotRetrieveTranscript as exc:
         raise ParseError("YouTube didn't return a transcript for this video. Try again later.") from exc
 
@@ -83,12 +91,12 @@ async def _title(url: str) -> str | None:
     return None
 
 
-async def parse_youtube(url: str) -> ParsedDocument:
+async def parse_youtube(url: str, *, proxy_url: str | None = None) -> ParsedDocument:
     video_id = youtube_video_id(url)
     if video_id is None:
         raise ParseError("That isn't a YouTube video link.")
     (segments, language), title = await asyncio.gather(
-        asyncio.to_thread(_fetch_transcript, video_id), _title(url)
+        asyncio.to_thread(_fetch_transcript, video_id, proxy_url), _title(url)
     )
     if not segments:
         raise ParseError("This video's transcript is empty.")

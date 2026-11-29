@@ -33,6 +33,7 @@ async def ingestion_deps(settings: Settings) -> AsyncIterator[IngestionDeps]:
             events=RedisEventBus(redis),
             max_upload_bytes=settings.max_upload_bytes,
             embedding_batch_size=settings.embedding_batch_size,
+            youtube_proxy_url=settings.youtube_proxy_url or None,
         )
     finally:
         await redis.aclose()

@@ -57,6 +57,10 @@ class Settings(BaseSettings):
     max_upload_mb: int = Field(default=50, ge=1)
     presigned_url_ttl_seconds: int = Field(default=900, ge=60)
 
+    # Optional proxy for YouTube transcript requests (YouTube blocks many server IPs),
+    # e.g. http://user:pass@proxy.example.com:8080
+    youtube_proxy_url: str = ""
+
     # AI providers (LiteLLM). Model names use LiteLLM's "provider/model" form.
     gemini_api_key: str = ""
     openai_api_key: str = ""

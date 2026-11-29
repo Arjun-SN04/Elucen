@@ -144,3 +144,72 @@ def test_html_main_content_extraction() -> None:
     assert "Copyright" not in text
     harvest = next(s for s in doc.segments if "harvests" in s.text)
     assert harvest.heading_path[-1] == "Why it matters"
+
+
+def test_web_markdown_is_cleaned() -> None:
+    from app.rag.parsing.web import clean_markdown
+
+    raw = "**Photosynthesis**<sup>\\[note 1\\]</sup> is a process[12] used by plants\\[a\\]. It uses CO\\_2 and *light*."
+    assert clean_markdown(raw) == "Photosynthesis is a process used by plants. It uses CO_2 and *light*."
+
+
+def test_youtube_transcript_becomes_timed_segments(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+    from dataclasses import dataclass
+
+    from app.rag.chunking import chunk_document
+    from app.rag.parsing import youtube
+
+    @dataclass
+    class Snippet:
+        text: str
+        start: float
+        duration: float
+
+    class Transcript:
+        language_code = "en"
+
+        def fetch(self) -> list[Snippet]:
+            return [Snippet(f"line {i}.", i * 10.0, 10.0) for i in range(30)]
+
+    class Transcripts:
+        def find_transcript(self, languages: list[str]) -> Transcript:
+            return Transcript()
+
+    class FakeApi:
+        def __init__(self, proxy_config: object = None) -> None:
+            self.proxy_config = proxy_config
+
+        def list(self, video_id: str) -> Transcripts:
+            assert video_id == "dQw4w9WgXcQ"
+            return Transcripts()
+
+    async def no_title(url: str) -> str:
+        return "A video"
+
+    monkeypatch.setattr(youtube, "YouTubeTranscriptApi", FakeApi)
+    monkeypatch.setattr(youtube, "_title", no_title)
+    doc = asyncio.run(youtube.parse_youtube("https://youtu.be/dQw4w9WgXcQ"))
+    assert doc.title == "A video"
+    assert doc.duration_ms == 300_000
+    assert doc.metadata == {"video_id": "dQw4w9WgXcQ", "language": "en"}
+    chunks = chunk_document(doc).chunks
+    assert chunks[0].locator["start_ms"] == 0
+    assert all(60_000 <= c.locator["end_ms"] - c.locator["start_ms"] <= 90_000 for c in chunks[:-1])
+
+
+def test_youtube_ip_block_has_a_clear_message(monkeypatch: pytest.MonkeyPatch) -> None:
+    from youtube_transcript_api import IpBlocked
+
+    from app.rag.parsing import youtube
+
+    class BlockedApi:
+        def __init__(self, proxy_config: object = None) -> None:
+            pass
+
+        def list(self, video_id: str) -> None:
+            raise IpBlocked(video_id)
+
+    monkeypatch.setattr(youtube, "YouTubeTranscriptApi", BlockedApi)
+    with pytest.raises(ParseError, match="blocking transcript requests"):
+        youtube._fetch_transcript("dQw4w9WgXcQ")

@@ -6,6 +6,7 @@ so a user can't make the server read internal services (SSRF).
 
 import asyncio
 import ipaddress
+import re
 import socket
 from urllib.parse import urljoin, urlsplit
 
@@ -76,6 +77,24 @@ async def fetch_html(url: str, client: httpx.AsyncClient | None = None) -> tuple
             await client.aclose()
 
 
+_FOOTNOTE_REF = re.compile(r"\s?\\?\[(?:\d{1,3}|[a-z]|note \d{1,3}|citation needed)\\?\]", re.IGNORECASE)
+_HTML_TAG = re.compile(r"</?(?:sup|sub|span|small|u|mark)[^>]*>", re.IGNORECASE)
+_EMPHASIS = re.compile(r"(\*\*|__)(.+?)\1")
+_ESCAPE = re.compile(r"\\([\\`*_{}\[\]()#+\-.!|>])")
+
+
+def clean_markdown(text: str) -> str:
+    """Make trafilatura's Markdown read as plain text, keeping headings and lists.
+
+    Footnote references like "[12]" are removed: they would look like citation markers to the
+    model and to readers.
+    """
+    text = _HTML_TAG.sub("", text)
+    text = _FOOTNOTE_REF.sub("", text)
+    text = _EMPHASIS.sub(r"\2", text)
+    return _ESCAPE.sub(r"\1", text)
+
+
 def parse_html(html: str, url: str) -> ParsedDocument:
     markdown = trafilatura.extract(
         html,
@@ -90,7 +109,7 @@ def parse_html(html: str, url: str) -> ParsedDocument:
     if not markdown or not markdown.strip():
         raise ParseError("No readable text was found on that page.")
     meta = trafilatura.extract_metadata(html, default_url=url)
-    doc = parse_text(markdown, markdown=True)
+    doc = parse_text(clean_markdown(markdown), markdown=True)
     doc.title = (meta.title if meta and meta.title else None) or doc.title
     doc.metadata = {
         "url": url,

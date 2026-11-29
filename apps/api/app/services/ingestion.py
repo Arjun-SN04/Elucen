@@ -45,6 +45,7 @@ class IngestionDeps:
     events: EventBus
     max_upload_bytes: int
     embedding_batch_size: int = 64
+    youtube_proxy_url: str | None = None
 
 
 class _Progress:
@@ -167,7 +168,7 @@ async def ingest(deps: IngestionDeps, source_id: uuid.UUID) -> None:
             doc, _ = await _parse_file(data, source.type)
         elif source.type == SourceType.youtube:
             await progress(SourceStatus.processing, 15, "Fetching the transcript")
-            doc = await parse_youtube(source.uri or "")
+            doc = await parse_youtube(source.uri or "", proxy_url=deps.youtube_proxy_url)
             content_hash = hashlib.sha256(" ".join(s.text for s in doc.segments).encode()).hexdigest()
         else:
             await progress(SourceStatus.processing, 15, "Fetching the page")
