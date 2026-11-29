@@ -47,6 +47,8 @@ const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: path.resolve(__dirname, "../.."),
   transpilePackages: ["@elucen/api-client"],
+  // Import only the parts of these libraries a page uses (fewer modules to build and ship).
+  experimental: { optimizePackageImports: ["@animate-ui/react", "motion", "radix-ui", "lucide-react"] },
   poweredByHeader: false,
   // The floating "N" development badge; never shown in production anyway.
   devIndicators: false,

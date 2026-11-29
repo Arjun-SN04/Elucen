@@ -38,10 +38,11 @@ export function AppSidebar() {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild tooltip="Elucen home" className="h-10 hover:bg-transparent active:bg-transparent">
+            <SidebarMenuButton asChild tooltip="Elucen home" className="h-11 hover:bg-transparent active:bg-transparent group-data-[collapsible=icon]:p-0.5!">
               <Link href="/" aria-label="Elucen home">
-                <LogoMark className="size-6 transition-transform duration-300 ease-out hover:scale-105" />
-                <span className="text-[15px] font-semibold tracking-tight">Elucen</span>
+                {/* size-7! beats the menu button's [&_svg]:size-4; the ring keeps the dark tile visible in dark mode. */}
+                <LogoMark className="size-7! rounded-[9px] dark:ring-1 dark:ring-white/25" />
+                <span className="text-base font-semibold tracking-tight">Elucen</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
