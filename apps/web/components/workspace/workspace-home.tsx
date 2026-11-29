@@ -1,7 +1,7 @@
 "use client";
 
 import { Fade, Fades } from "@animate-ui/react/primitives/effects/fade";
-import { ArrowRight, Library, MessageSquare, UserPlus, Users } from "lucide-react";
+import { ArrowRight, Library, MessageSquare, Sparkles, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 
 import { UserAvatar } from "@/components/layout/user-avatar";
@@ -30,7 +30,30 @@ export function WorkspaceHome() {
         <p className="text-muted-foreground mt-1 text-sm">
           You&apos;re {/^[aeiou]/i.test(roleLabel) ? "an" : "a"} {roleLabel} in this workspace.
         </p>
+        {workspace.description && (
+          <p className="mt-4 max-w-2xl text-[15px] leading-relaxed whitespace-pre-line">{workspace.description}</p>
+        )}
       </div>
+
+      {(workspace.starter_questions ?? []).length > 0 && sourceCount > 0 && (
+        <section aria-labelledby="starters-heading" className="grid gap-2">
+          <h2 id="starters-heading" className="text-muted-foreground text-xs font-medium">
+            Try asking
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {(workspace.starter_questions ?? []).map((q) => (
+              <Link
+                key={q}
+                href={`/w/${workspace.id}/chat?q=${encodeURIComponent(q)}`}
+                className="hover:bg-muted focus-visible:ring-ring inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+              >
+                <Sparkles className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+                <span className="truncate">{q}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Fades holdDelay={90}>

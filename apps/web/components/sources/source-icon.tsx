@@ -13,6 +13,7 @@ const ICONS: Record<string, { icon: LucideIcon; label: string; className: string
   md: { icon: Hash, label: "Markdown", className: "text-muted-foreground" },
   url: { icon: Globe, label: "Web page", className: "text-emerald-600 dark:text-emerald-400" },
   youtube: { icon: CirclePlay, label: "YouTube video", className: "text-red-600 dark:text-red-400" },
+  web: { icon: Globe, label: "Web search result", className: "text-sky-600 dark:text-sky-400" },
 };
 
 export function sourceTypeLabel(type: string): string {

@@ -86,6 +86,12 @@ class Settings(BaseSettings):
     # Deterministic fake embeddings and answers, for tests, CI and running without API keys.
     llm_fake: bool = False
 
+    # Live web search in answers. "auto" uses Tavily when TAVILY_API_KEY is set (https://tavily.com,
+    # free tier), otherwise Groq's built-in browser search with GROQ_API_KEY.
+    web_search_provider: Literal["auto", "tavily", "groq", "off"] = "auto"
+    tavily_api_key: str = ""
+    web_search_results: int = Field(default=5, ge=1, le=10)
+
     # Retrieval (see docs/RAG.md).
     retrieval_candidates: int = Field(default=40, ge=1)
     rerank_top_n: int = Field(default=20, ge=1)
@@ -105,6 +111,18 @@ class Settings(BaseSettings):
         if self.is_production and self.llm_fake:
             raise ValueError("LLM_FAKE can't be true in production.")
         return self
+
+    @property
+    def active_web_search(self) -> Literal["tavily", "groq"] | None:
+        """The web search provider in use, or None when web search is off."""
+        provider = self.web_search_provider
+        if provider == "off":
+            return None
+        if provider in ("auto", "tavily") and self.tavily_api_key:
+            return "tavily"
+        if provider in ("auto", "groq") and self.groq_api_key:
+            return "groq"
+        return None
 
     @property
     def chat_models(self) -> list[str]:

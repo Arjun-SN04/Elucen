@@ -488,10 +488,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workspaces/{workspace_id}/transfer-ownership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transfer Ownership
+         * @description Make another member the owner. The current owner becomes an admin.
+         */
+        post: operations["transferOwnership"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspaces/{workspace_id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Usage
+         * @description Sources, passages, storage, conversations, members and this month's AI usage.
+         */
+        get: operations["getWorkspaceUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AnswerSettings
+         * @description Workspace defaults for how answers are written.
+         */
+        AnswerSettings: {
+            /**
+             * Allow Web Search
+             * @description Whether members may turn on web search in chat.
+             * @default true
+             */
+            allow_web_search: boolean;
+            /**
+             * Language
+             * @default auto
+             */
+            language: string;
+            /**
+             * Length
+             * @default balanced
+             * @enum {string}
+             */
+            length: "brief" | "balanced" | "detailed";
+        };
         /** ChunkOut */
         ChunkOut: {
             /** Content */
@@ -517,11 +580,8 @@ export interface components {
         };
         /** Citation */
         Citation: {
-            /**
-             * Chunk Id
-             * Format: uuid
-             */
-            chunk_id: string;
+            /** Chunk Id */
+            chunk_id?: string | null;
             /** Locator */
             locator: {
                 [key: string]: unknown;
@@ -530,15 +590,17 @@ export interface components {
             marker: number;
             /** Quote */
             quote: string;
-            /**
-             * Source Id
-             * Format: uuid
-             */
-            source_id: string;
+            /** Source Id */
+            source_id?: string | null;
             /** Source Title */
             source_title: string;
-            /** Source Type */
+            /**
+             * Source Type
+             * @description A source type, or "web" for a web search result.
+             */
             source_type: string;
+            /** Url */
+            url?: string | null;
         };
         /** ConversationCreate */
         ConversationCreate: {
@@ -785,6 +847,12 @@ export interface components {
         MessageCreate: {
             /** Content */
             content: string;
+            /**
+             * Web Search
+             * @description Also search the web for this answer.
+             * @default false
+             */
+            web_search: boolean;
         };
         /** MessageOut */
         MessageOut: {
@@ -823,6 +891,11 @@ export interface components {
          * @enum {string}
          */
         MessageRole: "user" | "assistant";
+        /** OwnershipTransfer */
+        OwnershipTransfer: {
+            /** User Id */
+            user_id: string;
+        };
         /** Page[ChunkOut] */
         Page_ChunkOut_: {
             /** Items */
@@ -863,6 +936,15 @@ export interface components {
          * @enum {string}
          */
         Plan: "free" | "pro" | "team";
+        /** RegenerateIn */
+        RegenerateIn: {
+            /**
+             * Web Search
+             * @description Also search the web for the new answer.
+             * @default false
+             */
+            web_search: boolean;
+        };
         /**
          * Role
          * @enum {string}
@@ -989,11 +1071,14 @@ export interface components {
         };
         /** WorkspaceOut */
         WorkspaceOut: {
+            answer_settings?: components["schemas"]["AnswerSettings"];
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+            /** Description */
+            description?: string | null;
             /** Icon */
             icon: string | null;
             /**
@@ -1010,15 +1095,47 @@ export interface components {
             role: components["schemas"]["Role"];
             /** Slug */
             slug: string;
+            /** Starter Questions */
+            starter_questions?: string[];
+            /**
+             * Web Search Available
+             * @description Whether this server has a web search provider configured.
+             * @default false
+             */
+            web_search_available: boolean;
         };
         /** WorkspaceUpdate */
         WorkspaceUpdate: {
+            answer_settings?: components["schemas"]["AnswerSettings"] | null;
+            /** Description */
+            description?: string | null;
             /** Icon */
             icon?: string | null;
             /** Name */
             name?: string | null;
             /** Slug */
             slug?: string | null;
+            /** Starter Questions */
+            starter_questions?: string[] | null;
+        };
+        /** WorkspaceUsage */
+        WorkspaceUsage: {
+            /** Answers This Month */
+            answers_this_month: number;
+            /** Conversations */
+            conversations: number;
+            /** Members */
+            members: number;
+            /** Passages */
+            passages: number;
+            /** Sources */
+            sources: number;
+            /** Sources Ready */
+            sources_ready: number;
+            /** Storage Bytes */
+            storage_bytes: number;
+            /** Tokens This Month */
+            tokens_this_month: number;
         };
     };
     responses: never;
@@ -2134,7 +2251,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RegenerateIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -3383,6 +3504,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SuggestedQuestionsOut"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    transferOwnership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnershipTransfer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceOut"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getWorkspaceUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceUsage"];
                 };
             };
             /** @description Not authenticated */

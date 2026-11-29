@@ -287,7 +287,7 @@ export function LandingPage() {
         </div>
         <div className="text-muted-foreground mx-auto flex max-w-6xl flex-wrap justify-between gap-2 border-t px-6 py-6 text-xs">
           <span>© {new Date().getFullYear()} Elucen</span>
-          <span>Photos from Unsplash</span>
+          <span>Made with care by Arjun S Nair</span>
         </div>
       </footer>
     </div>

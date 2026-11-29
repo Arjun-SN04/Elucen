@@ -12,8 +12,9 @@ from html import escape
 from typing import Any
 
 from app.llm.client import ChatMessage
-from app.llm.prompts import ANSWER, CONDENSE, SUGGEST, load_prompt
+from app.llm.prompts import ANSWER, ANSWER_WEB, CONDENSE, SUGGEST, load_prompt
 from app.rag.retrieval import ContextItem
+from app.rag.web_search import WebResult
 
 QUOTE_CHARS = 280
 HISTORY_MESSAGES = 6
@@ -27,6 +28,48 @@ _MARKER = re.compile(r"\[(\d{1,3}(?:\s*,\s*\d{1,3})*)\]")
 class HistoryMessage:
     role: str
     content: str
+
+
+@dataclass(frozen=True)
+class WebItem:
+    """A web search result in the prompt context, numbered after the workspace passages."""
+
+    marker: int
+    result: WebResult
+
+
+@dataclass(frozen=True)
+class AnswerStyle:
+    """Workspace answer preferences (app.schemas.workspace.AnswerSettings)."""
+
+    length: str = "balanced"
+    language: str = "auto"
+
+
+_LENGTH_RULES = {
+    "brief": "Keep answers short: two or three sentences, or a few bullets.",
+    "detailed": (
+        "Give thorough answers: explain context and nuance, and use bullets or short sections when helpful."
+    ),
+}
+
+
+def style_instructions(style: AnswerStyle | None) -> str:
+    if style is None:
+        return ""
+    lines = []
+    if style.length in _LENGTH_RULES:
+        lines.append(_LENGTH_RULES[style.length])
+    if style.language and style.language.lower() != "auto":
+        # The language name is workspace-controlled text; keep it to a short, quoted value.
+        language = re.sub(r"[^\w\s()-]", "", style.language)[:40].strip()
+        if language:
+            lines.append(f'Write the answer in "{language}", whatever language the question or sources use.')
+    return ("\n\nWorkspace preferences:\n- " + "\n- ".join(lines)) if lines else ""
+
+
+def web_items(results: list[WebResult], first_marker: int) -> list[WebItem]:
+    return [WebItem(marker=first_marker + i, result=r) for i, r in enumerate(results)]
 
 
 def location_label(locator: dict[str, Any]) -> str:
@@ -50,8 +93,9 @@ def _neutralise(text: str) -> str:
     return _DELIMITER.sub(lambda m: m.group(0).replace("<", "&lt;"), text)
 
 
-def format_context(items: list[ContextItem]) -> str:
-    if not items:
+def format_context(items: list[ContextItem], web: list[WebItem] | None = None) -> str:
+    web = web or []
+    if not items and not web:
         return "<sources>\n(no relevant sources were found)\n</sources>"
     blocks = []
     for item in items:
@@ -60,6 +104,13 @@ def format_context(items: list[ContextItem]) -> str:
         blocks.append(
             f'<source id="{item.marker}" title="{title}" location="{location}">\n'
             f"{_neutralise(item.content)}\n</source>"
+        )
+    for w in web:
+        title = escape(w.result.title, quote=True)
+        location = escape(w.result.domain, quote=True)
+        blocks.append(
+            f'<source id="{w.marker}" kind="web" title="{title}" location="{location}">\n'
+            f"{_neutralise(w.result.content)}\n</source>"
         )
     return "<sources>\n" + "\n\n".join(blocks) + "\n</sources>"
 
@@ -76,10 +127,16 @@ def _history(history: list[HistoryMessage]) -> list[ChatMessage]:
 
 
 def answer_messages(
-    question: str, items: list[ContextItem], history: list[HistoryMessage]
+    question: str,
+    items: list[ContextItem],
+    history: list[HistoryMessage],
+    *,
+    web: list[WebItem] | None = None,
+    style: AnswerStyle | None = None,
 ) -> list[ChatMessage]:
-    user = f"{format_context(items)}\n\nQuestion: {question}"
-    return [ChatMessage("system", load_prompt(ANSWER)), *_history(history), ChatMessage("user", user)]
+    user = f"{format_context(items, web)}\n\nQuestion: {question}"
+    system = load_prompt(ANSWER_WEB if web is not None else ANSWER) + style_instructions(style)
+    return [ChatMessage("system", system), *_history(history), ChatMessage("user", user)]
 
 
 def condense_messages(question: str, history: list[HistoryMessage]) -> list[ChatMessage]:
@@ -331,3 +388,47 @@ def resolve_precise_citations(
         for n in cited_markers(answer)
         if n in by_marker
     ]
+
+
+# ---------------------------------------------------------------------------- web citations
+
+
+def web_citation_payload(item: WebItem, answer: str | None = None) -> dict[str, Any]:
+    """A citation to a web page: no source document, a URL instead. The quote is the sentence
+    of the page that best matches the claims citing it (or the start of the page)."""
+    content = item.result.content
+    quote = snippet(content)
+    claim_terms = _terms(_claims_citing(answer, item.marker)) if answer else set()
+    if claim_terms:
+        best = max(
+            ((len(claim_terms & _terms(content[s:e])), s, e) for s, e in _sentences(content)),
+            default=(0, 0, 0),
+        )
+        if best[0]:
+            quote = snippet(content[best[1] : best[2]].strip())
+    return {
+        "marker": item.marker,
+        "chunk_id": None,
+        "source_id": None,
+        "source_title": item.result.title,
+        "source_type": "web",
+        "locator": {"url": item.result.url},
+        "quote": quote,
+        "url": item.result.url,
+    }
+
+
+def resolve_all_citations(
+    answer: str, items: list[ContextItem], web: list[WebItem], page_starts: dict[uuid.UUID, list[int]]
+) -> list[dict[str, Any]]:
+    """Workspace and web citations, in the order the answer first uses them."""
+    by_marker = {item.marker: item for item in items}
+    web_by_marker = {w.marker: w for w in web}
+    citations = []
+    for n in cited_markers(answer):
+        if n in by_marker:
+            item = by_marker[n]
+            citations.append(refine_citation(answer, item, page_starts.get(item.source_id)))
+        elif n in web_by_marker:
+            citations.append(web_citation_payload(web_by_marker[n], answer))
+    return citations

@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { LogoMark } from "@/components/brand/logo";
 import { Composer } from "@/components/chat/composer";
 import { ScopePicker } from "@/components/chat/scope-picker";
+import { WebSearchToggle } from "@/components/chat/web-search-toggle";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentWorkspace } from "@/components/workspace/workspace-context";
@@ -70,7 +71,12 @@ export function NewChat() {
             initialValue={params.get("q") ?? ""}
             busy={create.isPending}
             onSend={(text) => void start(text)}
-            footer={<ScopePicker workspaceId={workspace.id} value={scope} onChange={setScope} />}
+            footer={
+              <div className="flex items-center gap-1.5">
+                <ScopePicker workspaceId={workspace.id} value={scope} onChange={setScope} />
+                <WebSearchToggle />
+              </div>
+            }
           />
           {suggestions.isPending ? (
             <div className="grid gap-2 sm:grid-cols-2">

@@ -9,7 +9,7 @@ export type Citation = components["schemas"]["Citation"];
 
 /** Events streamed by `POST .../conversations/{id}/messages` and `.../regenerate`. */
 export type AnswerEvent =
-  | { event: "retrieval"; data: { query: string; candidates: Citation[] } }
+  | { event: "retrieval"; data: { query: string; candidates: Citation[]; web_search?: boolean } }
   | { event: "token"; data: { text: string } }
   | { event: "citations"; data: { citations: Citation[] } }
   | { event: "done"; data: { message_id: string; model: string; tokens_in: number; tokens_out: number } }

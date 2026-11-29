@@ -17,6 +17,7 @@ function ws(id: string, name: string, role: Schemas["Role"] = "owner"): Schemas[
     owner_id: "u1",
     created_at: "2026-01-01T00:00:00Z",
     role,
+    web_search_available: false,
   };
 }
 

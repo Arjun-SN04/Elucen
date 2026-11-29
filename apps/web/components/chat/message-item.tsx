@@ -8,11 +8,10 @@ import { Check, Copy, RefreshCw, ThumbsDown, ThumbsUp } from "lucide-react";
 
 import { LogoMark } from "@/components/brand/logo";
 import { AnswerMarkdown } from "@/components/chat/answer-markdown";
-import { openCitation } from "@/components/chat/citation-pill";
+import { citationLocation, openCitation } from "@/components/chat/citation-pill";
 import { SourceIcon } from "@/components/sources/source-icon";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { asLocator, locationLabel } from "@/lib/locator";
 import { cn } from "@/lib/utils";
 
 export function UserMessage({ content }: { content: string }) {
@@ -39,9 +38,9 @@ function CitedSources({ citations }: { citations: Citation[] }) {
             <span className="text-primary font-semibold tabular-nums">{c.marker}</span>
             <SourceIcon type={c.source_type} className="size-3.5" />
             <span className="max-w-40 shrink-0 truncate">{c.source_title}</span>
-            {locationLabel(asLocator(c.locator)) && (
-              <span className="text-muted-foreground min-w-0 truncate" title={locationLabel(asLocator(c.locator))}>
-                {locationLabel(asLocator(c.locator))}
+            {citationLocation(c) && (
+              <span className="text-muted-foreground min-w-0 truncate" title={c.url ?? citationLocation(c)}>
+                {citationLocation(c)}
               </span>
             )}
           </button>

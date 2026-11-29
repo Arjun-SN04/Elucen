@@ -3,14 +3,27 @@ import secrets
 import unicodedata
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import Conflict
+from app.core.errors import AppError, Conflict, NotFound
 from app.core.security import AuthUser
-from app.db.models import Role, Workspace, WorkspaceMember
+from app.db.models import (
+    Chunk,
+    Conversation,
+    MessageRole,
+    Role,
+    Source,
+    SourceStatus,
+    UsageEvent,
+    Workspace,
+    WorkspaceMember,
+)
+from app.db.models import Message as ChatMessage
 from app.services.pagination import DEFAULT_LIMIT, decode_cursor, encode_cursor
 
 
@@ -83,9 +96,18 @@ async def update_workspace(
     icon: str | None = None,
     slug: str | None = None,
     clear_icon: bool = False,
+    description: str | None = None,
+    starter_questions: list[str] | None = None,
+    answer_settings: dict[str, Any] | None = None,
 ) -> Workspace:
     if name is not None:
         workspace.name = name
+    if description is not None:
+        workspace.description = description or None
+    if starter_questions is not None:
+        workspace.starter_questions = list(dict.fromkeys(q for q in starter_questions if q))
+    if answer_settings is not None:
+        workspace.answer_settings = answer_settings
     if icon is not None or clear_icon:
         workspace.icon = icon
     if slug is not None and slug != workspace.slug:
@@ -103,3 +125,95 @@ async def update_workspace(
 async def delete_workspace(session: AsyncSession, workspace: Workspace) -> None:
     await session.delete(workspace)
     await session.flush()
+
+
+@dataclass(frozen=True)
+class Usage:
+    sources: int
+    sources_ready: int
+    passages: int
+    storage_bytes: int
+    conversations: int
+    members: int
+    answers_this_month: int
+    tokens_this_month: int
+
+
+async def usage(session: AsyncSession, workspace_id: uuid.UUID) -> Usage:
+    """Counts for the settings page. Archived sources are excluded."""
+    live = (Source.workspace_id == workspace_id, Source.archived_at.is_(None))
+    sources, ready, storage = (
+        await session.execute(
+            select(
+                func.count(Source.id),
+                func.count(Source.id).filter(Source.status == SourceStatus.ready),
+                func.coalesce(func.sum(Source.size_bytes), 0),
+            ).where(*live)
+        )
+    ).one()
+    passages = await session.scalar(
+        select(func.count(Chunk.id))
+        .join(Source, Source.id == Chunk.source_id)
+        .where(Chunk.workspace_id == workspace_id, *live)
+    )
+    conversations = await session.scalar(
+        select(func.count(Conversation.id)).where(Conversation.workspace_id == workspace_id)
+    )
+    members = await session.scalar(
+        select(func.count()).select_from(WorkspaceMember).where(WorkspaceMember.workspace_id == workspace_id)
+    )
+    month_start = datetime.now(UTC).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    answers = await session.scalar(
+        select(func.count(ChatMessage.id)).where(
+            ChatMessage.workspace_id == workspace_id,
+            ChatMessage.role == MessageRole.assistant,
+            ChatMessage.created_at >= month_start,
+        )
+    )
+    tokens = await session.scalar(
+        select(func.coalesce(func.sum(UsageEvent.tokens_in + UsageEvent.tokens_out), 0)).where(
+            UsageEvent.workspace_id == workspace_id, UsageEvent.created_at >= month_start
+        )
+    )
+    return Usage(
+        sources=int(sources),
+        sources_ready=int(ready),
+        passages=int(passages or 0),
+        storage_bytes=int(storage or 0),
+        conversations=int(conversations or 0),
+        members=int(members or 0),
+        answers_this_month=int(answers or 0),
+        tokens_this_month=int(tokens or 0),
+    )
+
+
+async def transfer_ownership(
+    session: AsyncSession, workspace: Workspace, *, actor_id: str, new_owner_id: str
+) -> Role:
+    """Make another member the owner. The current owner becomes an admin. Returns the actor's new role."""
+    if new_owner_id == actor_id:
+        raise AppError("You already own this workspace.", code="already_owner")
+    members = {
+        m.user_id: m
+        for m in (
+            await session.scalars(
+                select(WorkspaceMember)
+                .where(
+                    WorkspaceMember.workspace_id == workspace.id,
+                    WorkspaceMember.user_id.in_([actor_id, new_owner_id]),
+                )
+                .with_for_update()
+            )
+        ).all()
+    }
+    target = members.get(new_owner_id)
+    actor = members.get(actor_id)
+    if target is None:
+        raise NotFound("That person isn't a member of this workspace.")
+    if actor is None or actor.role != Role.owner:
+        raise AppError("Only an owner can transfer ownership.", code="not_owner", status_code=403)
+    target.role = Role.owner
+    actor.role = Role.admin
+    workspace.owner_id = new_owner_id
+    await session.flush()
+    return Role.admin

@@ -20,6 +20,12 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input";
 import { IconPicker } from "@/components/workspace/icon-picker";
 import { useCurrentWorkspace } from "@/components/workspace/workspace-context";
+import {
+  AboutSettings,
+  AnswerPreferences,
+  TransferOwnership,
+  UsageOverview,
+} from "@/components/workspace/workspace-settings-sections";
 import { useDeleteWorkspace, useMe, useRemoveMember, useUpdateWorkspace } from "@/hooks/use-workspaces";
 import { ApiError } from "@/lib/api";
 import { atLeast } from "@/lib/roles";
@@ -38,9 +44,17 @@ export function WorkspaceSettings() {
     <div className="mx-auto grid max-w-3xl gap-6 p-6 md:p-10">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-        <p className="text-muted-foreground mt-1 text-sm">Manage how this workspace appears and who owns it.</p>
+        <p className="text-muted-foreground mt-1 text-sm">
+          Manage how this workspace looks, how it answers, and who owns it.
+        </p>
       </div>
       <GeneralSettings key={workspace.id + workspace.name + (workspace.icon ?? "")} disabled={!canEdit} />
+      <AboutSettings
+        key={`about-${workspace.id}-${workspace.description ?? ""}-${(workspace.starter_questions ?? []).join("|")}`}
+        disabled={!canEdit}
+      />
+      <AnswerPreferences disabled={!canEdit} />
+      <UsageOverview />
       <DangerZone />
     </div>
   );
@@ -148,6 +162,7 @@ function DangerZone() {
         <CardDescription>These actions can&apos;t be undone.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
+        {isOwner && <TransferOwnership />}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="text-sm">
             <p className="font-medium">Leave workspace</p>

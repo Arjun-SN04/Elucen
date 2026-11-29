@@ -26,6 +26,7 @@ from app.schemas.chat import (
     FeedbackIn,
     MessageCreate,
     MessageOut,
+    RegenerateIn,
 )
 from app.schemas.common import Page
 from app.services import chat as svc
@@ -137,14 +138,19 @@ async def _stream(
     sessionmaker: SessionmakerDep,
     ai: AIDep,
     settings: SettingsDep,
+    *,
+    web_search: bool = False,
 ) -> AsyncIterable[ServerSentEvent]:
     request = svc.AnswerRequest(
         workspace_id=target.ctx.workspace.id,
         user_id=target.ctx.user.id,
         conversation_id=target.conversation_id,
         content=content,
+        web_search=web_search,
     )
-    async for event in svc.answer_stream(sessionmaker, ai, request, params=_params(settings)):
+    async for event in svc.answer_stream(
+        sessionmaker, ai, request, params=_params(settings), web_results=settings.web_search_results
+    ):
         yield ServerSentEvent(event=event.event, data=event.data)
 
 
@@ -157,7 +163,7 @@ async def send_message(
     body: MessageCreate, target: AnswerTarget, sessionmaker: SessionmakerDep, ai: AIDep, settings: SettingsDep
 ) -> AsyncIterable[ServerSentEvent]:
     """Ask a question. Streams `retrieval`, `token`*, `citations` and `done` events (or `error`)."""
-    async for event in _stream(target, body.content, sessionmaker, ai, settings):
+    async for event in _stream(target, body.content, sessionmaker, ai, settings, web_search=body.web_search):
         yield event
 
 
@@ -167,10 +173,15 @@ async def send_message(
     operation_id="regenerateAnswer",
 )
 async def regenerate(
-    target: AnswerTarget, sessionmaker: SessionmakerDep, ai: AIDep, settings: SettingsDep
+    target: AnswerTarget,
+    sessionmaker: SessionmakerDep,
+    ai: AIDep,
+    settings: SettingsDep,
+    body: RegenerateIn | None = None,
 ) -> AsyncIterable[ServerSentEvent]:
     """Replace the last answer with a new one. Streams the same events as sending a message."""
-    async for event in _stream(target, None, sessionmaker, ai, settings):
+    web_search = body.web_search if body else False
+    async for event in _stream(target, None, sessionmaker, ai, settings, web_search=web_search):
         yield event
 
 

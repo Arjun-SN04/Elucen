@@ -18,6 +18,7 @@ export const queryKeys = {
   members: (id: string) => ["workspaces", id, "members"] as const,
   invitations: (id: string) => ["workspaces", id, "invitations"] as const,
   invitation: (token: string) => ["invitation", token] as const,
+  usage: (id: string) => ["workspaces", id, "usage"] as const,
 };
 
 export function useMe(): UseQueryResult<Schemas["MeOut"]> {
@@ -94,6 +95,34 @@ export function useDeleteWorkspace(workspaceId: string) {
       qc.removeQueries({ queryKey: queryKeys.workspace(workspaceId) });
       void qc.invalidateQueries({ queryKey: queryKeys.workspaces, exact: true });
       void qc.invalidateQueries({ queryKey: queryKeys.me });
+    },
+  });
+}
+
+export function useWorkspaceUsage(workspaceId: string): UseQueryResult<Schemas["WorkspaceUsage"]> {
+  return useQuery({
+    queryKey: queryKeys.usage(workspaceId),
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/v1/workspaces/{workspace_id}/usage", { params: { path: { workspace_id: workspaceId } } }),
+      ),
+  });
+}
+
+export function useTransferOwnership(workspaceId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (userId: string) =>
+      unwrap(
+        await api.POST("/v1/workspaces/{workspace_id}/transfer-ownership", {
+          params: { path: { workspace_id: workspaceId } },
+          body: { user_id: userId },
+        }),
+      ),
+    onSuccess: (ws) => {
+      qc.setQueryData(queryKeys.workspace(ws.id), ws);
+      void qc.invalidateQueries({ queryKey: queryKeys.members(workspaceId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.workspaces, exact: true });
     },
   });
 }

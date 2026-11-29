@@ -45,12 +45,14 @@ class ConversationOut(ApiModel):
 
 class Citation(ApiModel):
     marker: int
-    chunk_id: uuid.UUID
-    source_id: uuid.UUID
+    # Null for web citations, which point at `url` instead of a workspace source.
+    chunk_id: uuid.UUID | None = None
+    source_id: uuid.UUID | None = None
     source_title: str
-    source_type: str
+    source_type: str = Field(description='A source type, or "web" for a web search result.')
     locator: dict[str, Any]
     quote: str
+    url: str | None = None
 
 
 class MessageOut(ApiModel):
@@ -77,6 +79,11 @@ class ConversationDetail(ConversationOut):
 
 class MessageCreate(ApiModel):
     content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+    web_search: bool = Field(default=False, description="Also search the web for this answer.")
+
+
+class RegenerateIn(ApiModel):
+    web_search: bool = Field(default=False, description="Also search the web for the new answer.")
 
 
 class FeedbackIn(ApiModel):

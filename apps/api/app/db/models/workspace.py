@@ -1,8 +1,10 @@
 import enum
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import Enum, ForeignKey, Index, String, Text, func, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, Timestamps, UUIDPrimaryKey, utcnow
@@ -58,6 +60,11 @@ class Workspace(UUIDPrimaryKey, Timestamps, Base):
     plan: Mapped[Plan] = mapped_column(
         _pg_enum(Plan, "workspace_plan"), default=Plan.free, server_default=Plan.free.value
     )
+    description: Mapped[str | None] = mapped_column(Text)
+    # Questions suggested to members on the workspace home and in new chats.
+    starter_questions: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    # Answer defaults (see app.schemas.workspace.AnswerSettings).
+    answer_settings: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
 
     members: Mapped[list["WorkspaceMember"]] = relationship(
         back_populates="workspace", cascade="all, delete-orphan", passive_deletes=True

@@ -140,6 +140,8 @@ export function useMessageFeedback(workspaceId: string, conversationId: string) 
 export interface PendingAnswer {
   /** The question being answered (null when regenerating the last answer). */
   question: string | null;
+  /** Whether this answer also searches the web. */
+  webSearch: boolean;
   text: string;
   candidates: Citation[];
   citations: Citation[] | null;
@@ -163,11 +165,11 @@ export function useAnswerStream(workspaceId: string, conversationId: string) {
   }, [conversationId]);
 
   const run = useCallback(
-    async (content: string | null) => {
+    async (content: string | null, webSearch: boolean) => {
       controllerRef.current?.abort();
       const controller = new AbortController();
       controllerRef.current = controller;
-      setPending({ question: content, text: "", candidates: [], citations: null, status: "searching" });
+      setPending({ question: content, webSearch, text: "", candidates: [], citations: null, status: "searching" });
       const path =
         content === null
           ? `/v1/workspaces/${workspaceId}/conversations/${conversationId}/regenerate`
@@ -179,7 +181,7 @@ export function useAnswerStream(workspaceId: string, conversationId: string) {
           baseUrl: API_URL,
           path,
           method: "POST",
-          body: content === null ? undefined : { content },
+          body: content === null ? { web_search: webSearch } : { content, web_search: webSearch },
           token,
           signal: controller.signal,
         });
@@ -232,8 +234,8 @@ export function useAnswerStream(workspaceId: string, conversationId: string) {
   return {
     pending,
     busy: pending?.status === "searching" || pending?.status === "streaming",
-    send: (content: string) => run(content),
-    regenerate: () => run(null),
+    send: (content: string, webSearch = false) => run(content, webSearch),
+    regenerate: (webSearch = false) => run(null, webSearch),
     dismissError: () => setPending(null),
     stop,
   };

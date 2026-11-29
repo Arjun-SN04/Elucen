@@ -205,3 +205,11 @@ Short records of non-obvious choices: what, why, and what else was considered. N
   6. FAQ.
   7. Closing call-to-action with a public-domain quote (Samuel Johnson).
   8. Multi-column footer.
+
+### D41. Web search in chat, and workspace answer preferences
+- Web search was planned for the Phase 5 research agent; the owner asked for it in chat now. It's opt-in per question: a "Web" switch in the composer, remembered per workspace in the browser.
+- Providers: `WEB_SEARCH_PROVIDER=auto` uses Tavily when `TAVILY_API_KEY` is set, otherwise Groq's built-in `browser_search` tool on gpt-oss (no extra key; the model searches and opens the top pages, and the opened pages' text becomes the results). `off` disables it. Tests and `LLM_FAKE` use a deterministic fake.
+- Web results become numbered `<source kind="web">` entries after the workspace passages, with the same untrusted-text wrapping. A separate prompt (`answer_web_v1`) tells the model to prefer the user's documents and use the web to fill gaps. Web citations have no `source_id`/`chunk_id`; they carry `url` and open the page in a new tab.
+- A failed web search doesn't fail the answer: it answers from the sources alone. Web search isn't recorded in `usage_events` yet (no usage kind for it).
+- Workspaces gained `description`, `starter_questions` (up to 5, shown on the workspace home) and `answer_settings` (`length` brief/balanced/detailed, `language` or auto, `allow_web_search`). Length and language are added to the answer prompt as "Workspace preferences"; the language name is sanitised before it goes into the prompt.
+- New endpoints: `GET /workspaces/{id}/usage` (counts for the settings page; any member) and `POST /workspaces/{id}/transfer-ownership` (owner only; the old owner becomes an admin).

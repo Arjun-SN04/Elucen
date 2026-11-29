@@ -1,6 +1,36 @@
 {
   "components": {
     "schemas": {
+      "AnswerSettings": {
+        "description": "Workspace defaults for how answers are written.",
+        "properties": {
+          "allow_web_search": {
+            "default": true,
+            "description": "Whether members may turn on web search in chat.",
+            "title": "Allow Web Search",
+            "type": "boolean"
+          },
+          "language": {
+            "default": "auto",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Language",
+            "type": "string"
+          },
+          "length": {
+            "default": "balanced",
+            "enum": [
+              "brief",
+              "balanced",
+              "detailed"
+            ],
+            "title": "Length",
+            "type": "string"
+          }
+        },
+        "title": "AnswerSettings",
+        "type": "object"
+      },
       "ChunkOut": {
         "properties": {
           "content": {
@@ -45,9 +75,16 @@
       "Citation": {
         "properties": {
           "chunk_id": {
-            "format": "uuid",
-            "title": "Chunk Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chunk Id"
           },
           "locator": {
             "additionalProperties": true,
@@ -63,23 +100,40 @@
             "type": "string"
           },
           "source_id": {
-            "format": "uuid",
-            "title": "Source Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
           },
           "source_title": {
             "title": "Source Title",
             "type": "string"
           },
           "source_type": {
+            "description": "A source type, or \"web\" for a web search result.",
             "title": "Source Type",
             "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
           }
         },
         "required": [
           "marker",
-          "chunk_id",
-          "source_id",
           "source_title",
           "source_type",
           "locator",
@@ -663,6 +717,12 @@
             "minLength": 1,
             "title": "Content",
             "type": "string"
+          },
+          "web_search": {
+            "default": false,
+            "description": "Also search the web for this answer.",
+            "title": "Web Search",
+            "type": "boolean"
           }
         },
         "required": [
@@ -780,6 +840,21 @@
         ],
         "title": "MessageRole",
         "type": "string"
+      },
+      "OwnershipTransfer": {
+        "properties": {
+          "user_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "OwnershipTransfer",
+        "type": "object"
       },
       "Page_ChunkOut_": {
         "properties": {
@@ -924,6 +999,18 @@
         ],
         "title": "Plan",
         "type": "string"
+      },
+      "RegenerateIn": {
+        "properties": {
+          "web_search": {
+            "default": false,
+            "description": "Also search the web for the new answer.",
+            "title": "Web Search",
+            "type": "boolean"
+          }
+        },
+        "title": "RegenerateIn",
+        "type": "object"
       },
       "Role": {
         "enum": [
@@ -1271,10 +1358,24 @@
       },
       "WorkspaceOut": {
         "properties": {
+          "answer_settings": {
+            "$ref": "#/components/schemas/AnswerSettings"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
           },
           "icon": {
             "anyOf": [
@@ -1310,6 +1411,19 @@
           "slug": {
             "title": "Slug",
             "type": "string"
+          },
+          "starter_questions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Starter Questions",
+            "type": "array"
+          },
+          "web_search_available": {
+            "default": false,
+            "description": "Whether this server has a web search provider configured.",
+            "title": "Web Search Available",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1327,6 +1441,28 @@
       },
       "WorkspaceUpdate": {
         "properties": {
+          "answer_settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
           "icon": {
             "anyOf": [
               {
@@ -1365,9 +1501,74 @@
               }
             ],
             "title": "Slug"
+          },
+          "starter_questions": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 5,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starter Questions"
           }
         },
         "title": "WorkspaceUpdate",
+        "type": "object"
+      },
+      "WorkspaceUsage": {
+        "properties": {
+          "answers_this_month": {
+            "title": "Answers This Month",
+            "type": "integer"
+          },
+          "conversations": {
+            "title": "Conversations",
+            "type": "integer"
+          },
+          "members": {
+            "title": "Members",
+            "type": "integer"
+          },
+          "passages": {
+            "title": "Passages",
+            "type": "integer"
+          },
+          "sources": {
+            "title": "Sources",
+            "type": "integer"
+          },
+          "sources_ready": {
+            "title": "Sources Ready",
+            "type": "integer"
+          },
+          "storage_bytes": {
+            "title": "Storage Bytes",
+            "type": "integer"
+          },
+          "tokens_this_month": {
+            "title": "Tokens This Month",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sources",
+          "sources_ready",
+          "passages",
+          "storage_bytes",
+          "conversations",
+          "members",
+          "answers_this_month",
+          "tokens_this_month"
+        ],
+        "title": "WorkspaceUsage",
         "type": "object"
       }
     },
@@ -2894,6 +3095,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RegenerateIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -4824,6 +5042,194 @@
         "summary": "Suggested Questions",
         "tags": [
           "sources"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace_id}/transfer-ownership": {
+      "post": {
+        "description": "Make another member the owner. The current owner becomes an admin.",
+        "operationId": "transferOwnership",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnershipTransfer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Rate limited"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Transfer Ownership",
+        "tags": [
+          "workspaces"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace_id}/usage": {
+      "get": {
+        "description": "Sources, passages, storage, conversations, members and this month's AI usage.",
+        "operationId": "getWorkspaceUsage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceUsage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Rate limited"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Usage",
+        "tags": [
+          "workspaces"
         ]
       }
     }

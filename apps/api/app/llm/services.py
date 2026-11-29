@@ -7,6 +7,7 @@ from app.llm.client import ChatModel, FakeChat, LiteLLMChat
 from app.llm.models import configured_chat_models, provider_keys
 from app.rag.embedding import Embedder, FakeEmbedder, LiteLLMEmbedder
 from app.rag.rerank import LiteLLMReranker, NoopReranker, Reranker
+from app.rag.web_search import FakeWebSearch, GroqBrowserSearch, TavilySearch, WebSearch
 
 
 @dataclass(frozen=True)
@@ -15,12 +16,16 @@ class AIServices:
     chat: ChatModel
     fast: ChatModel
     reranker: Reranker
+    # None when no web search provider is configured.
+    web: WebSearch | None = None
 
 
 def build_ai_services(settings: Settings) -> AIServices:
     if settings.llm_fake:
         fake = FakeChat()
-        return AIServices(embedder=FakeEmbedder(), chat=fake, fast=fake, reranker=NoopReranker())
+        return AIServices(
+            embedder=FakeEmbedder(), chat=fake, fast=fake, reranker=NoopReranker(), web=FakeWebSearch()
+        )
     keys = provider_keys(settings)
     reranker: Reranker = (
         LiteLLMReranker(settings.rerank_model, settings.cohere_api_key)
@@ -40,4 +45,15 @@ def build_ai_services(settings: Settings) -> AIServices:
             [settings.fast_model, *chat_models], api_keys=keys, temperature=0.0, reasoning_effort=fast_effort
         ),
         reranker=reranker,
+        web=_web_search(settings),
     )
+
+
+def _web_search(settings: Settings) -> WebSearch | None:
+    match settings.active_web_search:
+        case "tavily":
+            return TavilySearch(settings.tavily_api_key)
+        case "groq":
+            return GroqBrowserSearch(settings.groq_api_key)
+        case _:
+            return None

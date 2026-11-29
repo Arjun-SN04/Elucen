@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Composer } from "@/components/chat/composer";
 import { AssistantMessage, UserMessage } from "@/components/chat/message-item";
 import { ScopePicker } from "@/components/chat/scope-picker";
+import { useWebSearch, WebSearchToggle } from "@/components/chat/web-search-toggle";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentWorkspace } from "@/components/workspace/workspace-context";
@@ -29,12 +30,13 @@ export function ChatView({ conversationId }: { conversationId: string }) {
   const peekPending = useChatStore((s) => s.peekPendingQuestion);
   const clearPending = useChatStore((s) => s.clearPendingQuestion);
   const bottom = useRef<HTMLDivElement>(null);
+  const web = useWebSearch();
 
   // A question typed on the new-chat screen is sent when this page opens, and forgotten once
   // its answer is under way.
   useEffect(() => {
     const question = peekPending(conversationId);
-    if (question) void send(question);
+    if (question) void send(question, web.enabled);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once per conversation
   }, [conversationId]);
   useEffect(() => {
@@ -97,7 +99,7 @@ export function ChatView({ conversationId }: { conversationId: string }) {
                 onFeedback={(value) =>
                   feedback.mutate({ messageId: m.id, feedback: value }, { onError: (error) => toast.error(error.message) })
                 }
-                onRegenerate={!busy && m.id === lastAssistant?.id ? () => void regenerate() : undefined}
+                onRegenerate={!busy && m.id === lastAssistant?.id ? () => void regenerate(web.enabled) : undefined}
               />
             ),
           )}
@@ -110,7 +112,7 @@ export function ChatView({ conversationId }: { conversationId: string }) {
                   <div className="grid flex-1 gap-2">
                     <p>{pending.error}</p>
                     <div className="flex gap-2">
-                      <Button size="sm" variant="outline" onClick={() => void regenerate()}>
+                      <Button size="sm" variant="outline" onClick={() => void regenerate(pending.webSearch)}>
                         <RefreshCw className="size-3.5" aria-hidden /> Try again
                       </Button>
                       <Button size="sm" variant="ghost" onClick={dismissError}>
@@ -124,7 +126,13 @@ export function ChatView({ conversationId }: { conversationId: string }) {
                   content={pending.text}
                   citations={pending.citations ?? pending.candidates}
                   streaming={pending.status !== "done"}
-                  status={pending.status === "searching" ? "Searching your sources…" : "Writing…"}
+                  status={
+                    pending.status === "searching"
+                      ? pending.webSearch
+                        ? "Searching your sources and the web…"
+                        : "Searching your sources…"
+                      : "Writing…"
+                  }
                 />
               )}
             </>
@@ -135,19 +143,24 @@ export function ChatView({ conversationId }: { conversationId: string }) {
       <div className="mx-auto w-full max-w-3xl px-4 pb-4 md:px-6">
         <Composer
           busy={busy}
-          onSend={(text) => void send(text)}
+          onSend={(text) => void send(text, web.enabled)}
           onStop={stop}
           footer={
-            <ScopePicker
-              workspaceId={workspace.id}
-              value={data.source_ids ?? null}
-              disabled={busy || update.isPending}
-              onChange={(value) => update.mutate({ source_ids: value }, { onError: (error) => toast.error(error.message) })}
-            />
+            <div className="flex items-center gap-1.5">
+              <ScopePicker
+                workspaceId={workspace.id}
+                value={data.source_ids ?? null}
+                disabled={busy || update.isPending}
+                onChange={(value) => update.mutate({ source_ids: value }, { onError: (error) => toast.error(error.message) })}
+              />
+              <WebSearchToggle disabled={busy} />
+            </div>
           }
         />
         <p className="text-muted-foreground mt-2 text-center text-xs">
-          Answers come from your sources. Check the citations for anything important.
+          {web.enabled
+            ? "Answers come from your sources and the web. Check the citations for anything important."
+            : "Answers come from your sources. Check the citations for anything important."}
         </p>
       </div>
     </div>

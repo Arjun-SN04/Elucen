@@ -7,6 +7,7 @@ The stream opens its own short database sessions rather than holding one for the
 answer, because an answer can take many seconds.
 """
 
+import asyncio
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -20,19 +21,34 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import AppError, NotFound
 from app.db.base import utcnow
-from app.db.models import Conversation, Feedback, Message, MessageRole, Source, UsageEvent, UsageKind
+from app.db.models import (
+    Conversation,
+    Feedback,
+    Message,
+    MessageRole,
+    Source,
+    UsageEvent,
+    UsageKind,
+    Workspace,
+)
 from app.llm.client import LLMError, StreamResult
 from app.llm.services import AIServices
 from app.rag.prompting import (
+    AnswerStyle,
     HistoryMessage,
+    WebItem,
     answer_messages,
     citation_payload,
     condense_messages,
     normalize_markers,
-    resolve_precise_citations,
+    resolve_all_citations,
     tidy_dashes,
+    web_citation_payload,
+    web_items,
 )
 from app.rag.retrieval import ContextItem, RetrievalParams, retrieve
+from app.rag.web_search import WebResult
+from app.schemas.workspace import AnswerSettings
 from app.services.pagination import DEFAULT_LIMIT, decode_cursor, encode_cursor
 
 log = structlog.get_logger(__name__)
@@ -213,6 +229,8 @@ class AnswerRequest:
     conversation_id: uuid.UUID
     # None means regenerate the answer to the last question.
     content: str | None
+    # Also search the web (only if the workspace allows it and a provider is configured).
+    web_search: bool = False
 
 
 async def prepare_question(session: AsyncSession, conversation: Conversation, content: str | None) -> str:
@@ -269,11 +287,20 @@ async def answer_stream(
     request: AnswerRequest,
     *,
     params: RetrievalParams,
+    web_results: int = 5,
 ) -> AsyncIterator[AnswerEvent]:
     started = time.monotonic()
     usage: list[UsageEvent] = []
     try:
         async with sessionmaker() as session:
+            workspace = await session.get(Workspace, request.workspace_id)
+            answer_settings = AnswerSettings.of(workspace) if workspace else AnswerSettings()
+            if request.web_search and not answer_settings.allow_web_search:
+                raise AppError(
+                    "Web search is turned off in this workspace's settings.", code="web_search_disabled"
+                )
+            if request.web_search and ai.web is None:
+                raise AppError("Web search isn't set up on this server.", code="web_search_unavailable")
             conversation = await get_conversation(
                 session, request.workspace_id, request.user_id, request.conversation_id
             )
@@ -288,6 +315,7 @@ async def answer_stream(
         yield AnswerEvent("error", {"message": exc.message, "code": exc.code})
         return
     history = [HistoryMessage(role=m.role.value, content=m.content) for m in history_rows]
+    style = AnswerStyle(length=answer_settings.length, language=answer_settings.language)
 
     try:
         query = question
@@ -305,6 +333,12 @@ async def answer_stream(
                 )
             )
 
+        # The web search runs while the workspace is searched.
+        web_task: asyncio.Task[list[WebResult]] | None = (
+            asyncio.create_task(ai.web.search(query, max_results=web_results))
+            if request.web_search and ai.web is not None
+            else None
+        )
         async with sessionmaker() as session, session.begin():
             items, embed_tokens = await retrieve(
                 session,
@@ -318,13 +352,22 @@ async def answer_stream(
         usage.append(
             _usage(request.workspace_id, request.user_id, ai.embedder.model, embed_tokens, 0, UsageKind.embed)
         )
-        yield AnswerEvent("retrieval", {"query": query, "candidates": [citation_payload(i) for i in items]})
+        web: list[WebItem] | None = None
+        if web_task is not None:
+            found = await web_task
+            web = web_items(found, first_marker=max((i.marker for i in items), default=0) + 1)
+        candidates = [citation_payload(i) for i in items] + [web_citation_payload(w) for w in web or []]
+        yield AnswerEvent(
+            "retrieval", {"query": query, "candidates": candidates, "web_search": web is not None}
+        )
 
         result = StreamResult()
-        async for delta in ai.chat.stream(answer_messages(question, items, history), result):
+        async for delta in ai.chat.stream(
+            answer_messages(question, items, history, web=web, style=style), result
+        ):
             yield AnswerEvent("token", {"text": delta})
         answer = tidy_dashes(normalize_markers(result.text.strip()))
-        citations = resolve_precise_citations(answer, items, await _page_starts(sessionmaker, items))
+        citations = resolve_all_citations(answer, items, web or [], await _page_starts(sessionmaker, items))
         yield AnswerEvent("citations", {"citations": citations})
         usage.append(
             _usage(

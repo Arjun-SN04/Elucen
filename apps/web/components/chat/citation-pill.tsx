@@ -7,7 +7,28 @@ import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/h
 import { asLocator, locationLabel } from "@/lib/locator";
 import { useViewerStore } from "@/stores/viewer-store";
 
+/** "en.wikipedia.org" from a web citation's URL. */
+export function citationDomain(citation: Citation): string {
+  if (!citation.url) return "";
+  try {
+    return new URL(citation.url).hostname.replace(/^www\./, "");
+  } catch {
+    return citation.url;
+  }
+}
+
+/** A citation's location: the page/time/heading in a source, or the website for web results. */
+export function citationLocation(citation: Citation): string {
+  return citation.url ? citationDomain(citation) : locationLabel(asLocator(citation.locator));
+}
+
 export function openCitation(citation: Citation) {
+  if (citation.url) {
+    // Only ever open http(s) pages from citations.
+    if (/^https?:\/\//i.test(citation.url)) window.open(citation.url, "_blank", "noopener,noreferrer");
+    return;
+  }
+  if (!citation.source_id) return;
   useViewerStore.getState().open({
     sourceId: citation.source_id,
     title: citation.source_title,
@@ -19,7 +40,7 @@ export function openCitation(citation: Citation) {
 
 /** A small numbered pill. Hover shows the source and snippet; click opens the source viewer. */
 export function CitationPill({ citation }: { citation: Citation }) {
-  const location = locationLabel(asLocator(citation.locator));
+  const location = citationLocation(citation);
   return (
     <HoverCard openDelay={150} closeDelay={80}>
       <HoverCardTrigger asChild>
@@ -41,7 +62,7 @@ export function CitationPill({ citation }: { citation: Citation }) {
           </div>
           {location && <p className="text-muted-foreground text-xs">{location}</p>}
           <p className="text-muted-foreground line-clamp-5 text-xs leading-relaxed">{citation.quote}</p>
-          <p className="text-primary text-xs">Click to open the source</p>
+          <p className="text-primary text-xs">{citation.url ? "Click to open the web page" : "Click to open the source"}</p>
         </div>
       </HoverCardContent>
     </HoverCard>
