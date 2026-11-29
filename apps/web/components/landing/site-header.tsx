@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 const NAV = [
   { href: "#features", label: "Features" },
   { href: "#how-it-works", label: "How it works" },
+  { href: "#use-cases", label: "Who it's for" },
   { href: "#faq", label: "FAQ" },
 ];
 

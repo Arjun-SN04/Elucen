@@ -196,3 +196,12 @@ Short records of non-obvious choices: what, why, and what else was considered. N
 - The landing page and the auth side panel use Unsplash photos (Unsplash License: free for commercial use, attribution not required). They're stored in `apps/web/public/photos`, with credits in `CREDITS.md`. Photos requiring extra attribution (e.g. Mapbox's) were skipped. The product screenshots and the grid background were removed at the owner's request.
 - A custom logo replaces the sparkle icon everywhere (header, chat avatar, new-chat screen, favicon `app/icon.svg`). It shows a page of text lines with one highlighted line ending in a citation dot.
 - Style (revised at the owner's request): restrained and Notion-inspired. The page is centred and has a bold, tight headline, black buttons, softly tinted feature cards and warm off-white section backgrounds. There are no gradient text, glows, floating cards, rotating words or marquees, and the only motion is a small fade-up as sections scroll into view. The logo is a solid ink tile, inverted in dark mode, with an amber citation dot.
+- Structure (after studying notion.com's homepage section by section; only the patterns are reused, none of Notion's copy, logos or illustrations):
+  1. Centred hero with a coded product window over a wallpaper photo.
+  2. Source-type tiles with three short points.
+  3. A hub section: source cards with counts → Elucen → teams.
+  4. "Trust" cards that each contain a small product UI instead of a plain icon.
+  5. A horizontal scroller of "who it's for" photo cards with a mini workspace sidebar.
+  6. FAQ.
+  7. Closing call-to-action with a public-domain quote (Samuel Johnson).
+  8. Multi-column footer.
