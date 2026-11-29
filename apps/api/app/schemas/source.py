@@ -61,7 +61,8 @@ class SourceOut(ApiModel):
 
     @classmethod
     def build(cls, source: Source) -> "SourceOut":
-        metadata = {k: v for k, v in (source.metadata_ or {}).items() if k != "title_locked"}
+        hidden = {"title_locked", "page_starts"}
+        metadata = {k: v for k, v in (source.metadata_ or {}).items() if k not in hidden}
         return cls(
             id=source.id,
             workspace_id=source.workspace_id,

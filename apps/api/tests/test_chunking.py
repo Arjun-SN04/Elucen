@@ -117,3 +117,19 @@ def test_embedding_text_has_a_context_header() -> None:
     text = embedding_text("Guide", chunk)
     assert text.startswith("Guide\nIntro\n\n")
     assert text.endswith(chunk.content)
+
+
+def test_page_starts_map_offsets_to_pages() -> None:
+    from app.rag.chunking import page_starts
+
+    segments = [
+        Segment(text="Page one text.", page=1),
+        Segment(text="More on one.", page=1),
+        Segment(text="Page three text.", page=3),  # page 2 has no text
+    ]
+    doc = ParsedDocument(segments=segments, page_count=3)
+    result = chunk_document(doc)
+    starts = page_starts(doc, [(0, 14), (16, 28), (30, 46)])
+    assert starts == [0, 30, 30]
+    assert result.page_starts == starts
+    assert result.text[starts[2] :].startswith("Page three")

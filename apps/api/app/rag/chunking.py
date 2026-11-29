@@ -54,6 +54,8 @@ class _Unit:
 class ChunkedDocument:
     text: str
     chunks: list[ChunkDraft] = field(default_factory=list)
+    # page_starts[i] is the char offset in `text` where page i+1 begins (paged sources only).
+    page_starts: list[int] = field(default_factory=list)
 
 
 def build_text(doc: ParsedDocument) -> tuple[str, list[tuple[int, int]]]:
@@ -233,11 +235,29 @@ def _chunk_transcript(doc: ParsedDocument, text: str, ranges: list[tuple[int, in
     return chunks
 
 
+def page_starts(doc: ParsedDocument, ranges: list[tuple[int, int]]) -> list[int]:
+    """Char offset where each page starts. Pages without text start where the next text does."""
+    if not doc.page_count:
+        return []
+    starts: dict[int, int] = {}
+    for segment, (start, _) in zip(doc.segments, ranges, strict=True):
+        if segment.page is not None and segment.page not in starts:
+            starts[segment.page] = start
+    result: list[int] = []
+    next_start = ranges[-1][1] if ranges else 0
+    for page in range(doc.page_count, 0, -1):
+        next_start = starts.get(page, next_start)
+        result.append(next_start)
+    return result[::-1]
+
+
 def chunk_document(doc: ParsedDocument) -> ChunkedDocument:
     text, ranges = build_text(doc)
     if doc.is_transcript:
         return ChunkedDocument(text=text, chunks=_chunk_transcript(doc, text, ranges))
-    return ChunkedDocument(text=text, chunks=_chunk_document(doc, text, ranges))
+    return ChunkedDocument(
+        text=text, chunks=_chunk_document(doc, text, ranges), page_starts=page_starts(doc, ranges)
+    )
 
 
 def embedding_text(title: str, chunk: ChunkDraft) -> str:

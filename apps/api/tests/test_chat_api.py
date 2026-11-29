@@ -75,7 +75,9 @@ async def test_answer_streams_with_citations_to_the_right_page(
     assert len(citations) == 1
     cited = citations[0]
     assert cited["source_id"] == ready_workspace["pdf"]
-    assert cited["locator"]["page"] <= 7 <= cited["locator"].get("page_end", cited["locator"]["page"])
+    # Narrowed to the sentence that supports the answer, so it opens exactly page 7.
+    assert cited["locator"]["page"] == 7 and "page_end" not in cited["locator"]
+    assert "Marker007" in cited["quote"]
     done = dict(events)["done"]
 
     detail = (

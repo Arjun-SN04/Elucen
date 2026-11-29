@@ -188,6 +188,8 @@ async def ingest(deps: IngestionDeps, source_id: uuid.UUID) -> None:
         vectors, embed_tokens, embed_model = await _embed(deps, title, chunked, progress)
         questions = await _suggest_questions(deps, title, chunked)
         metadata.update(doc.metadata)
+        if chunked.page_starts:
+            metadata["page_starts"] = chunked.page_starts
         if questions:
             metadata["suggested_questions"] = questions
 

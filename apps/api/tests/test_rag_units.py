@@ -146,3 +146,46 @@ def test_fake_vectors_are_similar_for_shared_words() -> None:
     unrelated = fake_vector("Revenue grew by twelve percent")
     assert len(q) == 1536
     assert cosine(q, related) > cosine(q, unrelated)
+
+
+def test_refined_citation_points_at_the_supporting_sentence_and_page() -> None:
+    from app.rag.prompting import refine_citation
+
+    content = (
+        "Bees visit many flowers. They carry pollen between plants. "
+        "Honey is made from nectar stored in the hive. Wax comes from glands."
+    )
+    item = ContextItem(
+        marker=1,
+        source_id=S1,
+        source_title="Bees",
+        source_type=SourceType.pdf,
+        content=content,
+        token_count=30,
+        locator={"page": 4, "page_end": 5, "char_start": 1000, "char_end": 1000 + len(content)},
+        chunk_ids=[A],
+    )
+    honey_offset = 1000 + content.index("Honey")
+    page_starts = [0, 200, 400, 600, honey_offset - 5, 5000]  # page 5 starts just before "Honey"
+    answer = "Honey comes from nectar that bees store in the hive [1]. Pollination matters too."
+    citation = refine_citation(answer, item, page_starts)
+    assert citation["quote"] == "Honey is made from nectar stored in the hive."
+    assert citation["locator"]["page"] == 5
+    assert "page_end" not in citation["locator"]
+    assert citation["locator"]["char_start"] == 1000  # the passage highlight is unchanged
+
+
+def test_refined_citation_falls_back_without_overlap() -> None:
+    from app.rag.prompting import refine_citation
+
+    item = _item(1, "Completely unrelated words here.", {"page": 2, "char_start": 0, "char_end": 31})
+    citation = refine_citation("Zebras gallop [1].", item, [0, 10])
+    assert citation["locator"] == {"page": 2, "char_start": 0, "char_end": 31}
+
+
+def test_markers_after_the_full_stop_belong_to_the_previous_sentence() -> None:
+    from app.rag.prompting import _claims_citing
+
+    answer = "Bees make honey. [1] Wax comes from glands [2]. Both matter. [1][2]"
+    assert _claims_citing(answer, 1) == "Bees make honey. Both matter."
+    assert _claims_citing(answer, 2) == "Wax comes from glands . Both matter."

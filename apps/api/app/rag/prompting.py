@@ -5,6 +5,8 @@ looks like a delimiter is neutralised so a document can't close the block early.
 """
 
 import re
+import uuid
+from bisect import bisect_right
 from dataclasses import dataclass
 from html import escape
 from typing import Any
@@ -143,3 +145,155 @@ def resolve_citations(answer: str, items: list[ContextItem]) -> list[dict[str, A
     """Citations for the markers the answer actually used (unknown numbers are dropped)."""
     by_marker = {item.marker: item for item in items}
     return [citation_payload(by_marker[n]) for n in cited_markers(answer) if n in by_marker]
+
+
+# ---------------------------------------------------------------------------- precise citations
+
+_SENTENCE = re.compile(r"[^.!?\n]+(?:[.!?]+|$)")
+_TERM = re.compile(r"[a-z0-9]+")
+_COMMON = frozenset(
+    [
+        "the",
+        "and",
+        "for",
+        "are",
+        "was",
+        "were",
+        "with",
+        "that",
+        "this",
+        "from",
+        "have",
+        "has",
+        "had",
+        "not",
+        "but",
+        "its",
+        "they",
+        "their",
+        "there",
+        "what",
+        "which",
+        "when",
+        "where",
+        "who",
+        "how",
+        "why",
+        "can",
+        "will",
+        "would",
+        "should",
+        "could",
+        "into",
+        "about",
+        "than",
+        "then",
+        "them",
+        "these",
+        "those",
+        "also",
+        "such",
+        "your",
+        "you",
+        "our",
+        "more",
+        "most",
+        "some",
+        "any",
+        "all",
+        "each",
+        "other",
+        "only",
+        "very",
+    ]
+)
+
+
+def _terms(text: str) -> set[str]:
+    return {t for t in _TERM.findall(text.lower()) if len(t) > 2 and t not in _COMMON}
+
+
+def _sentences(text: str) -> list[tuple[int, int]]:
+    return [(m.start(), m.end()) for m in _SENTENCE.finditer(text) if m.group().strip()]
+
+
+_LEADING_MARKERS = re.compile(r"^\s*(?:\[\d{1,3}(?:\s*,\s*\d{1,3})*\]\s*)+")
+
+
+def _numbers(text: str) -> set[int]:
+    return {int(n) for m in _MARKER.finditer(text) for n in m.group(1).split(",")}
+
+
+def _claims_citing(answer: str, marker: int) -> str:
+    """The answer sentences that cite `marker`, without their markers. Markers placed after the
+    full stop ("... here. [1] Next ...") belong to the sentence before them."""
+    claims: list[str] = []
+    previous = ""
+    for start, end in _sentences(answer):
+        sentence = answer[start:end]
+        leading = _LEADING_MARKERS.match(sentence)
+        if leading:
+            if marker in _numbers(leading.group()) and previous and previous not in claims:
+                claims.append(previous)
+            sentence = sentence[leading.end() :]
+        text = _MARKER.sub("", sentence).strip()
+        if text and marker in _numbers(sentence):
+            claims.append(text)
+        if text:
+            previous = text
+    if not claims:  # e.g. a marker after a list item
+        claims = [_MARKER.sub("", line) for line in answer.splitlines() if f"[{marker}" in line]
+    return " ".join(claims)
+
+
+def _page_of(offset: int, starts: list[int]) -> int:
+    return max(1, bisect_right(starts, offset))
+
+
+def refine_citation(answer: str, item: ContextItem, page_starts: list[int] | None) -> dict[str, Any]:
+    """Point a citation at the sentence of the cited passage that best supports the claim.
+
+    The quote becomes that sentence, and for paged sources the page becomes the page that
+    sentence is on (a passage can span pages). Falls back to the passage itself.
+    """
+    payload = citation_payload(item)
+    claim_terms = _terms(_claims_citing(answer, item.marker))
+    base = item.locator.get("char_start")
+    if not claim_terms or not isinstance(base, int):
+        return payload
+    best: tuple[float, int, int] = (0.0, 0, 0)
+    for start, end in _sentences(item.content):
+        terms = _terms(item.content[start:end])
+        if not terms:
+            continue
+        overlap = len(claim_terms & terms)
+        score = overlap / (len(claim_terms) ** 0.5 * len(terms) ** 0.5)
+        if overlap and score > best[0]:
+            best = (score, start, end)
+    if best[0] == 0.0:
+        return payload
+    _, start, end = best
+    locator = dict(item.locator)
+    if page_starts and "page" in locator:
+        page = _page_of(base + start, page_starts)
+        page_end = _page_of(base + end - 1, page_starts)
+        locator["page"] = page
+        if page_end != page:
+            locator["page_end"] = page_end
+        else:
+            locator.pop("page_end", None)
+    payload["locator"] = locator
+    payload["quote"] = snippet(item.content[start:end].strip())
+    return payload
+
+
+def resolve_precise_citations(
+    answer: str, items: list[ContextItem], page_starts: dict[uuid.UUID, list[int]]
+) -> list[dict[str, Any]]:
+    """Like `resolve_citations`, with each citation narrowed to its best-matching sentence."""
+    by_marker = {item.marker: item for item in items}
+    return [
+        refine_citation(answer, by_marker[n], page_starts.get(by_marker[n].source_id))
+        for n in cited_markers(answer)
+        if n in by_marker
+    ]

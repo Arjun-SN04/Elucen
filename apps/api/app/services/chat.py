@@ -28,9 +28,9 @@ from app.rag.prompting import (
     answer_messages,
     citation_payload,
     condense_messages,
-    resolve_citations,
+    resolve_precise_citations,
 )
-from app.rag.retrieval import RetrievalParams, retrieve
+from app.rag.retrieval import ContextItem, RetrievalParams, retrieve
 from app.services.pagination import DEFAULT_LIMIT, decode_cursor, encode_cursor
 
 log = structlog.get_logger(__name__)
@@ -322,7 +322,7 @@ async def answer_stream(
         async for delta in ai.chat.stream(answer_messages(question, items, history), result):
             yield AnswerEvent("token", {"text": delta})
         answer = result.text.strip()
-        citations = resolve_citations(answer, items)
+        citations = resolve_precise_citations(answer, items, await _page_starts(sessionmaker, items))
         yield AnswerEvent("citations", {"citations": citations})
         usage.append(
             _usage(
@@ -359,6 +359,19 @@ async def answer_stream(
         log.exception("answer_failed", conversation_id=str(request.conversation_id))
         await _save_usage(sessionmaker, usage)
         yield AnswerEvent("error", {"message": "Something went wrong while answering. Please try again."})
+
+
+async def _page_starts(
+    sessionmaker: async_sessionmaker[AsyncSession], items: list[ContextItem]
+) -> dict[uuid.UUID, list[int]]:
+    source_ids = list({item.source_id for item in items})
+    if not source_ids:
+        return {}
+    async with sessionmaker() as session:
+        rows = await session.execute(
+            select(Source.id, Source.metadata_["page_starts"]).where(Source.id.in_(source_ids))
+        )
+        return {sid: [int(x) for x in starts] for sid, starts in rows.all() if isinstance(starts, list)}
 
 
 async def _save_usage(sessionmaker: async_sessionmaker[AsyncSession], usage: list[UsageEvent]) -> None:
