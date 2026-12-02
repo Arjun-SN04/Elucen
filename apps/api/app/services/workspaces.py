@@ -19,6 +19,7 @@ from app.db.models import (
     Role,
     Source,
     SourceStatus,
+    SourceType,
     UsageEvent,
     Workspace,
     WorkspaceMember,
@@ -141,7 +142,7 @@ class Usage:
 
 async def usage(session: AsyncSession, workspace_id: uuid.UUID) -> Usage:
     """Counts for the settings page. Archived sources are excluded."""
-    live = (Source.workspace_id == workspace_id, Source.archived_at.is_(None))
+    live = (Source.workspace_id == workspace_id, Source.archived_at.is_(None), Source.type != SourceType.page)
     sources, ready, storage = (
         await session.execute(
             select(

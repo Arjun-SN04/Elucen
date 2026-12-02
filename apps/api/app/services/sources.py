@@ -177,7 +177,10 @@ async def register_link(
 async def get_source(session: AsyncSession, workspace_id: uuid.UUID, source_id: uuid.UUID) -> Source:
     source = await session.scalar(
         select(Source).where(
-            Source.id == source_id, Source.workspace_id == workspace_id, Source.archived_at.is_(None)
+            Source.id == source_id,
+            Source.workspace_id == workspace_id,
+            Source.archived_at.is_(None),
+            Source.type != SourceType.page,
         )
     )
     if source is None:
@@ -206,7 +209,9 @@ async def list_sources(
     """Newest first, optionally filtered by status, type and tag."""
     stmt = (
         select(Source)
-        .where(Source.workspace_id == workspace_id, Source.archived_at.is_(None))
+        .where(
+            Source.workspace_id == workspace_id, Source.archived_at.is_(None), Source.type != SourceType.page
+        )
         .order_by(Source.id.desc())
         .limit(limit + 1)
     )
@@ -261,7 +266,9 @@ async def tag_counts(session: AsyncSession, workspace_id: uuid.UUID) -> list[tup
         select(tag.c.value, func.count())
         .select_from(Source)
         .join(tag, true())
-        .where(Source.workspace_id == workspace_id, Source.archived_at.is_(None))
+        .where(
+            Source.workspace_id == workspace_id, Source.archived_at.is_(None), Source.type != SourceType.page
+        )
         .group_by(tag.c.value)
         .order_by(func.count().desc(), tag.c.value)
     )
@@ -351,6 +358,7 @@ async def suggested_questions(
             .where(
                 Source.workspace_id == workspace_id,
                 Source.archived_at.is_(None),
+                Source.type != SourceType.page,
                 Source.status == SourceStatus.ready,
                 Source.metadata_.has_key("suggested_questions"),
             )
@@ -381,6 +389,7 @@ async def count_ready(session: AsyncSession, workspace_id: uuid.UUID) -> int:
         .where(
             Source.workspace_id == workspace_id,
             Source.archived_at.is_(None),
+            Source.type != SourceType.page,
             Source.status == SourceStatus.ready,
         )
     )

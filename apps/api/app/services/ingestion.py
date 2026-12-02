@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.events import EventBus
 from app.db.base import utcnow
-from app.db.models import Chunk, Source, SourceStatus, SourceType, UsageEvent, UsageKind
+from app.db.models import Chunk, PageContent, Source, SourceStatus, SourceType, UsageEvent, UsageKind
 from app.llm.client import ChatModel, LLMError
 from app.rag.chunking import ChunkedDocument, chunk_document, embedding_text
 from app.rag.embedding import Embedder, EmbeddingError
@@ -29,6 +29,7 @@ from app.rag.parsing.web import parse_url
 from app.rag.parsing.youtube import parse_youtube
 from app.rag.prompting import clean_summary, parse_questions, suggest_messages, summary_messages
 from app.rag.types import ParsedDocument, ParseError
+from app.services.page_text import parsed_document
 from app.storage.s3 import ObjectStorage
 
 log = structlog.get_logger(__name__)
@@ -179,6 +180,14 @@ async def ingest(deps: IngestionDeps, source_id: uuid.UUID) -> None:
             content_hash = hashlib.sha256(data).hexdigest()
             await progress(SourceStatus.processing, 20, "Reading the file")
             doc, _ = await _parse_file(data, source.type)
+        elif source.type == SourceType.page:
+            async with deps.sessionmaker() as session:
+                content = await session.get(PageContent, uuid.UUID(source.uri or ""))
+            doc = parsed_document(source.title, content.doc_json if content else None)
+            # The title is part of what's embedded, so a rename counts as a change.
+            content_hash = hashlib.sha256(
+                (source.title + "\n" + " ".join(s.text for s in doc.segments)).encode()
+            ).hexdigest()
         elif source.type == SourceType.youtube:
             await progress(SourceStatus.processing, 15, "Fetching the transcript")
             doc = await parse_youtube(source.uri or "", proxy_url=deps.youtube_proxy_url)
@@ -204,23 +213,42 @@ async def ingest(deps: IngestionDeps, source_id: uuid.UUID) -> None:
             bound.info("source_unchanged")
             return
 
-        async with deps.sessionmaker() as session:
-            duplicate = await _find_duplicate(session, source, content_hash)
-        if duplicate is not None:
-            raise ParseError(f'This content is already in your workspace as "{duplicate}".')
+        if source.type != SourceType.page:
+            async with deps.sessionmaker() as session:
+                duplicate = await _find_duplicate(session, source, content_hash)
+            if duplicate is not None:
+                raise ParseError(f'This content is already in your workspace as "{duplicate}".')
 
         title = source.title if metadata.get("title_locked") or not doc.title else doc.title.strip()[:500]
         await progress(SourceStatus.processing, 35, "Splitting into passages")
         chunked = await asyncio.to_thread(chunk_document, doc)
+        if not chunked.chunks and source.type == SourceType.page:
+            # An empty page: nothing to answer from.
+            async with deps.sessionmaker() as session, session.begin():
+                await session.execute(delete(Chunk).where(Chunk.source_id == source_id))
+                current = await session.get(Source, source_id, with_for_update=True)
+                if current is not None:
+                    current.chunk_count = 0
+                    current.content_hash = content_hash
+                    current.status = SourceStatus.ready
+                    current.progress = 100
+                    current.error = None
+            return
         if not chunked.chunks:
             raise ParseError("No text could be extracted from this source.")
 
         vectors, embed_tokens, embed_model = await _embed(deps, title, chunked, progress)
-        questions, summary = await asyncio.gather(
-            _suggest_questions(deps, title, chunked), write_summary(deps.fast_chat, title, _excerpt(chunked))
-        )
+        if source.type == SourceType.page:
+            # Pages are the member's own writing: no summary or starter questions needed.
+            questions: list[str] = []
+            summary: str | None = None
+        else:
+            questions, summary = await asyncio.gather(
+                _suggest_questions(deps, title, chunked),
+                write_summary(deps.fast_chat, title, _excerpt(chunked)),
+            )
         metadata.update(doc.metadata)
-        if not source.type.is_file:
+        if source.type in (SourceType.url, SourceType.youtube):
             metadata["fetched_at"] = utcnow().isoformat()
         if chunked.page_starts:
             metadata["page_starts"] = chunked.page_starts
@@ -240,7 +268,10 @@ async def ingest(deps: IngestionDeps, source_id: uuid.UUID) -> None:
                     content=draft.content,
                     token_count=draft.token_count,
                     embedding=vector,
-                    locator=draft.locator,
+                    # Page passages carry their page id, so citations can open the page.
+                    locator={**draft.locator, "page_id": source.uri}
+                    if source.type == SourceType.page
+                    else draft.locator,
                 )
                 for draft, vector in zip(chunked.chunks, vectors, strict=True)
             )

@@ -23,6 +23,8 @@ class SourceType(enum.StrEnum):
     md = "md"
     url = "url"
     youtube = "youtube"
+    # A workspace page, indexed so chat can cite it. Hidden from the sources list.
+    page = "page"
 
     @property
     def is_file(self) -> bool:

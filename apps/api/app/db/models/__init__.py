@@ -1,4 +1,5 @@
 from app.db.models.chat import Conversation, Feedback, Message, MessageRole
+from app.db.models.page import Favorite, Page, PageContent, PageLink, PageVersion
 from app.db.models.source import EMBEDDING_DIMENSIONS, Chunk, Source, SourceStatus, SourceType
 from app.db.models.usage import UsageEvent, UsageKind
 from app.db.models.workspace import Invitation, Plan, Role, UserProfile, Workspace, WorkspaceMember
@@ -7,10 +8,15 @@ __all__ = [
     "EMBEDDING_DIMENSIONS",
     "Chunk",
     "Conversation",
+    "Favorite",
     "Feedback",
     "Invitation",
     "Message",
     "MessageRole",
+    "Page",
+    "PageContent",
+    "PageLink",
+    "PageVersion",
     "Plan",
     "Role",
     "Source",
