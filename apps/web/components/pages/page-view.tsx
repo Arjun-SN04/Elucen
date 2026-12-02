@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { PageEditor, type SaveState } from "@/components/editor/page-editor";
 import { EmojiPicker } from "@/components/pages/emoji-picker";
 import { COVER_GRADIENTS, PageCover } from "@/components/pages/page-cover";
+import { PageIcon } from "@/components/pages/page-icon";
 import { VersionHistory } from "@/components/pages/version-history";
 import { Button } from "@/components/ui/button";
 import {
@@ -328,7 +329,7 @@ export function PageView({ pageId, addons }: { pageId: string; addons?: EditorAd
                   href={`/w/${workspace.id}/pages/${b.id}`}
                   className="hover:bg-muted inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-sm"
                 >
-                  <span>{b.icon ?? "📄"}</span>
+                  <PageIcon icon={b.icon} />
                   {b.title || "Untitled"}
                 </Link>
               ))}

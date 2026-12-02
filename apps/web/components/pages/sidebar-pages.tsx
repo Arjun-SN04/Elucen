@@ -46,6 +46,7 @@ import {
 } from "@/hooks/use-pages";
 import { useReadySources } from "@/hooks/use-sources";
 import { SourceIcon } from "@/components/sources/source-icon";
+import { PageIcon } from "@/components/pages/page-icon";
 import { atLeast } from "@/lib/roles";
 import { PAGE_TEMPLATES } from "@/lib/page-templates";
 import { cn } from "@/lib/utils";
@@ -79,7 +80,7 @@ export function SidebarPages() {
       const page = await create.mutateAsync({
         parent_id: parentId,
         title: template?.title ?? "",
-        icon: template?.icon ?? null,
+        icon: null,
         doc: template?.doc ?? null,
       });
       if (parentId) setExpanded((s) => new Set(s).add(parentId));
@@ -181,7 +182,7 @@ export function SidebarPages() {
             <ChevronRight className={cn("size-3.5 transition-transform", open && "rotate-90", !node.children.length && "opacity-30")} />
           </button>
           <Link href={`/w/${workspace.id}/pages/${node.id}`} className="flex min-w-0 flex-1 items-center gap-1.5 px-1">
-            <span className="w-4 shrink-0 text-center text-[13px]">{node.icon ?? "📄"}</span>
+            <PageIcon icon={node.icon} />
             <span className="truncate">{node.title || "Untitled"}</span>
           </Link>
           {canEdit && (
@@ -226,7 +227,7 @@ export function SidebarPages() {
                         activeId === p.id && "bg-sidebar-accent font-medium",
                       )}
                     >
-                      <span className="w-4 text-center text-[13px]">{p.icon ?? "📄"}</span>
+                      <PageIcon icon={p.icon} />
                       <span className="truncate">{p.title || "Untitled"}</span>
                     </Link>
                   </SidebarMenuItem>
@@ -273,7 +274,7 @@ export function SidebarPages() {
               </DropdownMenuLabel>
               {PAGE_TEMPLATES.map((t) => (
                 <DropdownMenuItem key={t.id} onSelect={() => void newPage(null, t)} className="items-start">
-                  <span className="text-base leading-5">{t.icon}</span>
+                  <t.icon className="text-muted-foreground mt-0.5 size-4" strokeWidth={1.75} />
                   <span>
                     <span className="block">{t.title}</span>
                     <span className="text-muted-foreground block text-xs">{t.description}</span>
@@ -373,7 +374,7 @@ function TrashDialog({ open, onOpenChange, canEdit }: { open: boolean; onOpenCha
           <ul className="max-h-80 divide-y overflow-y-auto rounded-md border">
             {items.map((p) => (
               <li key={p.id} className="flex items-center gap-2 px-3 py-2 text-sm">
-                <span>{p.icon ?? "📄"}</span>
+                <PageIcon icon={p.icon} />
                 <span className="min-w-0 flex-1 truncate">{p.title || "Untitled"}</span>
                 {canEdit && (
                   <>

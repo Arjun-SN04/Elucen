@@ -1,3 +1,5 @@
+import { BookOpen, CalendarDays, FlaskConical, Rocket, type LucideIcon } from "lucide-react";
+
 import type { PageDoc } from "@/hooks/use-pages";
 
 type Block = Record<string, unknown>;
@@ -13,13 +15,13 @@ const todos = (...items: string[]): Block => ({
   type: "taskList",
   content: items.map((i) => ({ type: "taskItem", attrs: { checked: false }, content: [p(i)] })),
 });
-const callout = (emoji: string, t: string): Block => ({ type: "callout", attrs: { emoji }, content: [p(t)] });
+const callout = (icon: string, t: string): Block => ({ type: "callout", attrs: { emoji: icon }, content: [p(t)] });
 const doc = (...content: Block[]): PageDoc => ({ type: "doc", content });
 
 export interface PageTemplate {
   id: string;
   title: string;
-  icon: string;
+  icon: LucideIcon;
   description: string;
   doc: PageDoc;
 }
@@ -28,10 +30,10 @@ export const PAGE_TEMPLATES: PageTemplate[] = [
   {
     id: "meeting",
     title: "Meeting notes",
-    icon: "🗓️",
+    icon: CalendarDays,
     description: "Agenda, notes, decisions and action items",
     doc: doc(
-      callout("📅", "Date: · Attendees: "),
+      callout("calendar", "Date: · Attendees: "),
       h(2, "Agenda"),
       bullets(""),
       h(2, "Notes"),
@@ -45,10 +47,10 @@ export const PAGE_TEMPLATES: PageTemplate[] = [
   {
     id: "research",
     title: "Research summary",
-    icon: "🔬",
+    icon: FlaskConical,
     description: "Question, findings with sources, and open questions",
     doc: doc(
-      callout("❓", "Research question: "),
+      callout("question", "Research question: "),
       h(2, "Key findings"),
       bullets(""),
       h(2, "Evidence"),
@@ -62,7 +64,7 @@ export const PAGE_TEMPLATES: PageTemplate[] = [
   {
     id: "project",
     title: "Project plan",
-    icon: "🚀",
+    icon: Rocket,
     description: "Goals, scope, milestones, risks and owners",
     doc: doc(
       h(2, "Goal"),
@@ -80,10 +82,10 @@ export const PAGE_TEMPLATES: PageTemplate[] = [
   {
     id: "reading",
     title: "Reading notes",
-    icon: "📖",
+    icon: BookOpen,
     description: "Summary, key ideas, quotes and your takeaways",
     doc: doc(
-      callout("📚", "Source: · Author: "),
+      callout("book", "Source: · Author: "),
       h(2, "Summary"),
       p(),
       h(2, "Key ideas"),

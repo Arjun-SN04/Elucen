@@ -10,7 +10,7 @@ import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { Markdown } from "@tiptap/markdown";
 import StarterKit from "@tiptap/starter-kit";
-import { GripVertical } from "lucide-react";
+import { FileText, GripVertical } from "lucide-react";
 import { common, createLowlight } from "lowlight";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef } from "react";
@@ -118,7 +118,7 @@ export function PageEditor({
             pagesRef.current
               .filter((p) => p.id !== pageId && (p.title || "Untitled").toLowerCase().includes(query.toLowerCase()))
               .slice(0, 8)
-              .map((p) => ({ id: p.id, title: p.title || "Untitled", emoji: p.icon ?? "📄", description: "Link to page" })),
+              .map((p) => ({ id: p.id, title: p.title || "Untitled", emoji: p.icon, icon: FileText, description: "Link to page" })),
           command: ({ editor, range, props }) => {
             const item = props as unknown as SuggestionItem;
             editor

@@ -46,7 +46,7 @@ function block(node: DocNode, depth = 0): string {
         .map((l) => `> ${l}`)
         .join("\n");
     case "callout":
-      return `> ${String(node.attrs?.emoji ?? "💡")} ${children.map((c) => block(c, depth)).join("\n> ")}`;
+      return `> ${children.map((c) => block(c, depth)).join("\n> ")}`;
     case "codeBlock":
       return `\`\`\`${String(node.attrs?.language ?? "")}\n${inline(children)}\n\`\`\``;
     case "horizontalRule":

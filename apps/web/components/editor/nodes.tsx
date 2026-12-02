@@ -3,7 +3,18 @@
 import { mergeAttributes, Node } from "@tiptap/core";
 import Image from "@tiptap/extension-image";
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
-import { ImageOff } from "lucide-react";
+import {
+  BookOpen,
+  CalendarDays,
+  CircleCheck,
+  CircleHelp,
+  ImageOff,
+  Info,
+  Lightbulb,
+  Pin,
+  TriangleAlert,
+  type LucideIcon,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { pageAssetUrl } from "@/hooks/use-pages";
@@ -16,23 +27,40 @@ declare module "@tiptap/core" {
   }
 }
 
-const CALLOUT_EMOJI = ["💡", "📌", "⚠️", "✅", "❗", "📝"];
+/** Callout icons, cycled by clicking. The attribute keeps its old name ("emoji") so existing
+ * documents still load; older emoji values map to the closest icon. */
+export const CALLOUT_ICONS: Record<string, LucideIcon> = {
+  idea: Lightbulb,
+  info: Info,
+  warning: TriangleAlert,
+  success: CircleCheck,
+  pin: Pin,
+  question: CircleHelp,
+  calendar: CalendarDays,
+  book: BookOpen,
+};
+const CALLOUT_ORDER = Object.keys(CALLOUT_ICONS);
+const LEGACY: Record<string, string> = { "💡": "idea", "📌": "pin", "⚠️": "warning", "✅": "success", "❗": "warning", "📝": "info", "📅": "calendar", "❓": "question", "📚": "book" };
+
+export function calloutKey(value: unknown): string {
+  const v = String(value ?? "idea");
+  return CALLOUT_ICONS[v] ? v : (LEGACY[v] ?? "idea");
+}
 
 function CalloutView({ node, updateAttributes, editor }: NodeViewProps) {
-  const emoji = String(node.attrs.emoji || "💡");
+  const key = calloutKey(node.attrs.emoji);
+  const Icon = CALLOUT_ICONS[key]!;
   return (
     <NodeViewWrapper className="callout my-2 flex gap-3 rounded-lg border bg-muted/40 px-4 py-3">
       <button
         type="button"
         contentEditable={false}
         disabled={!editor.isEditable}
-        className="mt-0.5 h-6 shrink-0 text-lg leading-6"
+        className="text-muted-foreground hover:text-foreground mt-1 h-5 shrink-0"
         title="Change icon"
-        onClick={() =>
-          updateAttributes({ emoji: CALLOUT_EMOJI[(CALLOUT_EMOJI.indexOf(emoji) + 1) % CALLOUT_EMOJI.length] })
-        }
+        onClick={() => updateAttributes({ emoji: CALLOUT_ORDER[(CALLOUT_ORDER.indexOf(key) + 1) % CALLOUT_ORDER.length] })}
       >
-        {emoji}
+        <Icon className="size-[18px]" strokeWidth={1.75} />
       </button>
       <NodeViewContent className="min-w-0 flex-1" />
     </NodeViewWrapper>
@@ -46,7 +74,7 @@ export const Callout = Node.create({
   content: "block+",
   defining: true,
   addAttributes() {
-    return { emoji: { default: "💡" } };
+    return { emoji: { default: "idea" } };
   },
   parseHTML() {
     return [{ tag: "div[data-callout]" }];

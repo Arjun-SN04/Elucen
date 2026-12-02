@@ -18,6 +18,7 @@ import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { PageIcon } from "@/components/pages/page-icon";
 import { SourceIcon } from "@/components/sources/source-icon";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useCurrentWorkspace } from "@/components/workspace/workspace-context";
@@ -132,7 +133,7 @@ export function CommandPalette({
             {data && data.pages.length > 0 && (
               <Command.Group heading="Pages" className={group}>
                 {data.pages.map((p) => (
-                  <Item key={p.id} value={`page-${p.id}`} icon={<span className="text-base">{p.icon ?? "📄"}</span>} onSelect={() => go(`${base}/pages/${p.id}`)}>
+                  <Item key={p.id} value={`page-${p.id}`} icon={<PageIcon icon={p.icon} className="text-base" />} onSelect={() => go(`${base}/pages/${p.id}`)}>
                     <span className="block truncate font-medium">{p.title || "Untitled"}</span>
                     {p.snippet && <span className="text-muted-foreground block truncate text-xs">{p.snippet}</span>}
                   </Item>
@@ -182,7 +183,7 @@ export function CommandPalette({
                     value={`recent-${r.type}-${r.id}`}
                     icon={
                       r.type === "page" ? (
-                        <span className="text-base">{r.icon ?? "📄"}</span>
+                        <PageIcon icon={r.icon} className="text-base" />
                       ) : r.type === "source" ? (
                         <SourceIcon type={r.icon ?? "txt"} />
                       ) : (
