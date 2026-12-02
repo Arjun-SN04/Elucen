@@ -15,7 +15,7 @@ from app.core.ratelimit import RedisRateLimiter
 from app.core.security import JWKSVerifier, http_jwks_fetcher
 from app.db.session import create_engine, create_sessionmaker
 from app.llm.services import build_ai_services
-from app.routers import conversations, health, invitations, me, members, pages, sources, workspaces
+from app.routers import conversations, health, invitations, me, members, page_ai, pages, sources, workspaces
 from app.schemas.common import ErrorResponse
 from app.storage.s3 import S3Storage
 
@@ -87,6 +87,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         sources.router,
         conversations.router,
         pages.router,
+        page_ai.router,
     ):
         app.include_router(router, prefix=API_PREFIX)
     return app

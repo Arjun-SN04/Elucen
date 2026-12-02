@@ -8,6 +8,7 @@ import Mention from "@tiptap/extension-mention";
 import { TableKit } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
+import { Markdown } from "@tiptap/markdown";
 import StarterKit from "@tiptap/starter-kit";
 import { GripVertical } from "lucide-react";
 import { common, createLowlight } from "lowlight";
@@ -106,6 +107,8 @@ export function PageEditor({
       CodeBlockLowlight.configure({ lowlight, defaultLanguage: "plaintext" }),
       Callout,
       PageImage.configure({ workspaceId }),
+      // Lets AI output (Markdown) be inserted as real blocks.
+      Markdown,
       Mention.configure({
         HTMLAttributes: { class: "page-mention" },
         renderText: ({ node }) => `@${node.attrs.label ?? "page"}`,

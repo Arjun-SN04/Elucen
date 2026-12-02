@@ -197,6 +197,17 @@ class FakeChat:
         system = "\n".join(m.content for m in messages if m.role == "system")
         if "standalone question" in system:
             return messages[-1].content.rsplit("Follow-up question:", 1)[-1].strip()
+        if "writing assistant inside a document editor" in system:
+            body = messages[-1].content.split("<text>", 1)[-1].split("</text>", 1)[0].strip()
+            return f"Rewritten: {body[:200]}" if body else "Continued text."
+        if "questions about the document the user has open" in system:
+            page = (
+                messages[1].content.split(">", 1)[-1].split("</page>", 1)[0].strip()
+                if len(messages) > 1
+                else ""
+            )
+            first = page.split(".")[0].strip()
+            return f"From this page: {first}." if first else "This page is empty."
         if "live web search" in system:
             asked = messages[-1].content.lower()
             return "YES" if any(w in asked for w in ("latest", "today", "current", "news", "price")) else "NO"

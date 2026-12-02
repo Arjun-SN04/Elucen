@@ -205,3 +205,78 @@ async def test_pages_are_indexed_and_cited_in_chat(
         headers=h,
     )
     assert dict(parse_sse(resp.text))["citations"]["citations"] == []
+
+
+async def test_page_ai_write_ask_and_roles(
+    client: httpx.AsyncClient, tokens: TokenFactory, db: AsyncSession
+) -> None:
+    wid = await create_workspace(client, tokens, ALICE)
+    h = tokens.headers(ALICE)
+    page = await _new(client, tokens, wid, title="Notes")
+    await client.put(
+        f"/workspaces/{wid}/pages/{page['id']}/content",
+        json={"doc": doc("Elucen answers from sources. It cites pages.")},
+        headers=h,
+    )
+    resp = await client.post(
+        f"/workspaces/{wid}/pages/{page['id']}/ai/write",
+        json={"action": "shorten", "text": "A long sentence here."},
+        headers=h,
+    )
+    assert resp.status_code == 200, resp.text
+    events = parse_sse(resp.text)
+    assert [e for e, _ in events][-1] == "done"
+    assert dict(events)["done"]["text"].startswith("Rewritten: A long sentence here.")
+
+    ask = await client.post(
+        f"/workspaces/{wid}/pages/{page['id']}/ai/ask", json={"question": "What is this?"}, headers=h
+    )
+    assert dict(parse_sse(ask.text))["done"]["text"] == "From this page: Elucen answers from sources."
+
+    bad = await client.post(
+        f"/workspaces/{wid}/pages/{page['id']}/ai/write", json={"action": "nope", "text": "x"}, headers=h
+    )
+    assert bad.status_code == 422
+
+    # Viewers can ask about a page but not use the writing tools.
+    await add_member(db, wid, BOB, Role.viewer)
+    viewer = tokens.headers(BOB)
+    denied = await client.post(
+        f"/workspaces/{wid}/pages/{page['id']}/ai/write", json={"action": "fix", "text": "x"}, headers=viewer
+    )
+    assert denied.status_code == 403
+    allowed = await client.post(
+        f"/workspaces/{wid}/pages/{page['id']}/ai/ask", json={"question": "Hi?"}, headers=viewer
+    )
+    assert allowed.status_code == 200
+
+
+async def test_page_ai_draft_cites_sources(
+    client: httpx.AsyncClient,
+    tokens: TokenFactory,
+    storage: FakeStorage,
+    jobs: RecordingJobQueue,
+    sessionmaker: async_sessionmaker[AsyncSession],
+    ai: AIServices,
+    events: MemoryEventBus,
+) -> None:
+    from tests.helpers import make_pdf
+    from tests.test_sources_api import upload
+
+    wid = await create_workspace(client, tokens, ALICE)
+    h = tokens.headers(ALICE)
+    await upload(client, tokens, storage, wid, make_pdf(pages=3), filename="guide.pdf")
+    await process(sessionmaker, storage, ai, events, jobs)
+    page = await _new(client, tokens, wid, title="Report")
+    resp = await client.post(
+        f"/workspaces/{wid}/pages/{page['id']}/ai/draft",
+        json={"prompt": "What mentions Marker002?"},
+        headers=h,
+    )
+    assert resp.status_code == 200, resp.text
+    events_ = parse_sse(resp.text)
+    names = [e for e, _ in events_]
+    assert names[0] == "retrieval" and names[-2:] == ["citations", "done"], names
+    citations = dict(events_)["citations"]["citations"]
+    assert citations and citations[0]["source_type"] == "pdf"
+    assert "[" in dict(events_)["done"]["text"]
