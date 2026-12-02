@@ -6,6 +6,14 @@ from app.core.config import Settings
 from app.llm.client import ChatModel, FakeChat, LiteLLMChat
 from app.llm.models import configured_chat_models, provider_keys
 from app.rag.embedding import Embedder, FakeEmbedder, LiteLLMEmbedder
+from app.rag.parsing.media import (
+    FakePageReader,
+    FakeTranscriber,
+    GeminiPageReader,
+    GroqWhisper,
+    PageReader,
+    Transcriber,
+)
 from app.rag.rerank import LiteLLMReranker, NoopReranker, Reranker
 from app.rag.web_search import FakeWebSearch, GroqBrowserSearch, TavilySearch, WebSearch
 
@@ -57,3 +65,21 @@ def _web_search(settings: Settings) -> WebSearch | None:
             return GroqBrowserSearch(settings.groq_api_key)
         case _:
             return None
+
+
+@dataclass(frozen=True)
+class MediaServices:
+    transcriber: Transcriber | None
+    page_reader: PageReader | None
+
+
+def build_media_services(settings: Settings) -> MediaServices:
+    """Speech-to-text (Groq Whisper) and scanned-page OCR (Gemini), when keys are configured."""
+    if settings.llm_fake:
+        return MediaServices(transcriber=FakeTranscriber(), page_reader=FakePageReader())
+    return MediaServices(
+        transcriber=GroqWhisper(settings.groq_api_key) if settings.groq_api_key else None,
+        page_reader=GeminiPageReader(settings.ocr_model, settings.gemini_api_key)
+        if settings.gemini_api_key
+        else None,
+    )

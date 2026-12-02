@@ -16,6 +16,7 @@ from app.db.models import (
     WorkspaceMember,
 )
 from app.llm.services import AIServices
+from app.rag.parsing.media import FakePageReader, FakeTranscriber
 from app.services.ingestion import IngestionDeps, ingest
 from tests.conftest import FakeStorage
 from tests.helpers import make_docx, make_pdf
@@ -74,6 +75,8 @@ def _deps(
         events=events,
         max_upload_bytes=50 * 1024 * 1024,
         embedding_batch_size=16,
+        transcriber=FakeTranscriber(),
+        page_reader=FakePageReader(),
     )
 
 

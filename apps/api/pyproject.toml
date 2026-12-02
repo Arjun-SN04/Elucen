@@ -12,11 +12,13 @@ dependencies = [
     "fastapi>=0.165.0",
     "httpx>=0.29.0",
     "litellm>=1.111",
+    "openpyxl>=3.1.5",
     "pgvector>=0.5.1",
     "pydantic-settings>=2.16.3",
     "pyjwt[crypto]>=2.15.1",
     "pymupdf>=2.2",
     "python-docx>=1.2",
+    "python-pptx>=1.0.2",
     "redis>=8.2",
     "sqlalchemy[asyncio]>=2.1.9",
     "structlog>=26.1.0",
@@ -35,6 +37,7 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "python-dotenv>=1.2.4",
     "ruff>=0.17.6",
+    "types-openpyxl>=3.1.5.20261122",
 ]
 
 [tool.ruff]
@@ -56,12 +59,12 @@ plugins = ["pydantic.mypy"]
 files = ["app"]
 
 [[tool.mypy.overrides]]
-module = ["uuid_utils.*", "celery.*", "trafilatura.*", "docx.*", "pgvector.*"]
+module = ["uuid_utils.*", "celery.*", "trafilatura.*", "docx.*", "pgvector.*", "lxml.*", "pptx.*"]
 ignore_missing_imports = true
 
 # PyMuPDF's bindings are only partly annotated.
 [[tool.mypy.overrides]]
-module = ["app.rag.parsing.pdf"]
+module = ["app.rag.parsing.pdf", "app.rag.parsing.media"]
 disallow_untyped_calls = false
 
 [tool.pytest.ini_options]

@@ -57,16 +57,39 @@ export const linkSchema = z.object({
 });
 export type LinkValues = z.infer<typeof linkSchema>;
 
-export const ACCEPTED_FILE_TYPES = [".pdf", ".docx", ".txt", ".md", ".markdown"] as const;
+export const ACCEPTED_FILE_TYPES = [
+  ".pdf",
+  ".docx",
+  ".pptx",
+  ".xlsx",
+  ".csv",
+  ".epub",
+  ".txt",
+  ".md",
+  ".markdown",
+  ".mp3",
+  ".m4a",
+  ".wav",
+  ".ogg",
+  ".flac",
+  ".mp4",
+  ".webm",
+] as const;
+const MEDIA_TYPES = [".mp3", ".m4a", ".wav", ".ogg", ".flac", ".mp4", ".webm"];
+/** Recordings are transcribed by a service that takes up to 25 MB per file. */
+export const MAX_MEDIA_MB = 25;
 export const MAX_UPLOAD_MB = Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB ?? 50);
 
 /** A user-facing reason the file can't be uploaded, or null if it's fine. */
 export function fileProblem(file: { name: string; size: number }, maxMb = MAX_UPLOAD_MB): string | null {
   const name = file.name.toLowerCase();
   if (!ACCEPTED_FILE_TYPES.some((ext) => name.endsWith(ext))) {
-    return `${file.name}: upload a PDF, Word (.docx), text or Markdown file.`;
+    return `${file.name}: upload a document (PDF, Word, PowerPoint, Excel, CSV, EPUB, text, Markdown) or a recording (MP3, M4A, WAV, OGG, FLAC, MP4, WebM).`;
   }
   if (file.size === 0) return `${file.name} is empty.`;
+  if (MEDIA_TYPES.some((ext) => name.endsWith(ext)) && file.size > MAX_MEDIA_MB * 1024 * 1024) {
+    return `${file.name} is larger than ${MAX_MEDIA_MB} MB (the limit for recordings).`;
+  }
   if (file.size > maxMb * 1024 * 1024) return `${file.name} is larger than ${maxMb} MB.`;
   return null;
 }

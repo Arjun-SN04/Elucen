@@ -22,7 +22,9 @@ from app.llm.client import ChatModel, LLMError
 from app.rag.chunking import ChunkedDocument, chunk_document, embedding_text
 from app.rag.embedding import Embedder, EmbeddingError
 from app.rag.parsing.docx import parse_docx
-from app.rag.parsing.pdf import parse_pdf
+from app.rag.parsing.media import PageReader, Transcriber, ocr_pdf
+from app.rag.parsing.office import parse_csv, parse_epub, parse_pptx, parse_xlsx
+from app.rag.parsing.pdf import ScannedPdf, parse_pdf
 from app.rag.parsing.sniff import detect_file_type
 from app.rag.parsing.text import decode_text, parse_text
 from app.rag.parsing.web import parse_url
@@ -48,6 +50,9 @@ class IngestionDeps:
     max_upload_bytes: int
     embedding_batch_size: int = 64
     youtube_proxy_url: str | None = None
+    # Speech-to-text for audio and video, and OCR for scanned PDFs (None = not available).
+    transcriber: Transcriber | None = None
+    page_reader: PageReader | None = None
 
 
 class _Progress:
@@ -83,14 +88,37 @@ class _Progress:
             log.warning("progress_publish_failed", source_id=str(self._source_id), exc_info=True)
 
 
-async def _parse_file(data: bytes, declared: SourceType) -> tuple[ParsedDocument, SourceType]:
+async def _parse_file(
+    data: bytes, declared: SourceType, deps: "IngestionDeps", filename: str, progress: "_Progress"
+) -> tuple[ParsedDocument, SourceType]:
     actual = detect_file_type(data, declared)
     if actual != declared:
         raise ParseError(f"This file's content is {actual.value.upper()}, not {declared.value.upper()}.")
     if actual == SourceType.pdf:
-        return await asyncio.to_thread(parse_pdf, data), actual
+        try:
+            return await asyncio.to_thread(parse_pdf, data), actual
+        except ScannedPdf:
+            if deps.page_reader is None:
+                raise ParseError(
+                    "No text found in this PDF, and reading scanned pages isn't set up."
+                ) from None
+            await progress(SourceStatus.processing, 22, "Reading scanned pages")
+            return await ocr_pdf(data, deps.page_reader), actual
     if actual == SourceType.docx:
         return await asyncio.to_thread(parse_docx, data), actual
+    if actual == SourceType.pptx:
+        return await asyncio.to_thread(parse_pptx, data), actual
+    if actual == SourceType.xlsx:
+        return await asyncio.to_thread(parse_xlsx, data), actual
+    if actual == SourceType.epub:
+        return await asyncio.to_thread(parse_epub, data), actual
+    if actual == SourceType.csv:
+        return parse_csv(decode_text(data), name=filename.rsplit(".", 1)[0] or "Table"), actual
+    if actual.is_media:
+        if deps.transcriber is None:
+            raise ParseError("Transcribing recordings isn't set up on this server.")
+        await progress(SourceStatus.processing, 22, "Transcribing")
+        return await deps.transcriber.transcribe(data, filename), actual
     return parse_text(decode_text(data), markdown=actual == SourceType.md), actual
 
 
@@ -179,7 +207,9 @@ async def ingest(deps: IngestionDeps, source_id: uuid.UUID) -> None:
                 )
             content_hash = hashlib.sha256(data).hexdigest()
             await progress(SourceStatus.processing, 20, "Reading the file")
-            doc, _ = await _parse_file(data, source.type)
+            doc, _ = await _parse_file(
+                data, source.type, deps, str(metadata.get("filename") or source.title), progress
+            )
         elif source.type == SourceType.page:
             async with deps.sessionmaker() as session:
                 content = await session.get(PageContent, uuid.UUID(source.uri or ""))

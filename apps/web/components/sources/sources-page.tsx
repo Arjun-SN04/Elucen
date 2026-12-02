@@ -24,7 +24,7 @@ import { useCurrentWorkspace } from "@/components/workspace/workspace-context";
 import { canRefresh, useRefreshSource, useRetrySource, useSources, type Source } from "@/hooks/use-sources";
 import { formatBytes, formatTimestamp } from "@/lib/locator";
 import { atLeast } from "@/lib/roles";
-import { ACCEPTED_FILE_TYPES, MAX_UPLOAD_MB } from "@/lib/schemas";
+import { ACCEPTED_FILE_TYPES } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 
 function details(source: Source): string {
@@ -162,7 +162,7 @@ export function SourcesPage() {
             <p className="font-medium">{canEdit ? "Add your first source" : "No sources yet"}</p>
             <p className="text-muted-foreground mt-1 max-w-sm text-sm">
               {canEdit
-                ? `Drop PDF, Word, text or Markdown files here (up to ${MAX_UPLOAD_MB} MB), or add a web page or YouTube link.`
+                ? `Drop documents (PDF, Word, PowerPoint, Excel, CSV, EPUB, text) or recordings (audio and video up to 25 MB) here, or add a web page or YouTube link.`
                 : "Editors can add documents, web pages and videos. Once they do, you can ask questions about them."}
             </p>
           </div>

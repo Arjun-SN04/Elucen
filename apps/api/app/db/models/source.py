@@ -25,13 +25,34 @@ class SourceType(enum.StrEnum):
     youtube = "youtube"
     # A workspace page, indexed so chat can cite it. Hidden from the sources list.
     page = "page"
+    pptx = "pptx"
+    xlsx = "xlsx"
+    csv = "csv"
+    epub = "epub"
+    audio = "audio"
+    video = "video"
+
+    @property
+    def is_media(self) -> bool:
+        return self in (SourceType.audio, SourceType.video)
 
     @property
     def is_file(self) -> bool:
         return self in _FILE_TYPES
 
 
-_FILE_TYPES = {SourceType.pdf, SourceType.docx, SourceType.txt, SourceType.md}
+_FILE_TYPES = {
+    SourceType.pdf,
+    SourceType.docx,
+    SourceType.txt,
+    SourceType.md,
+    SourceType.pptx,
+    SourceType.xlsx,
+    SourceType.csv,
+    SourceType.epub,
+    SourceType.audio,
+    SourceType.video,
+}
 
 
 class SourceStatus(enum.StrEnum):

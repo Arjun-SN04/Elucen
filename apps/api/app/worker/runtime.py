@@ -13,7 +13,7 @@ import redis.asyncio as aioredis
 from app.core.config import Settings
 from app.core.events import RedisEventBus
 from app.db.session import create_engine, create_sessionmaker
-from app.llm.services import build_ai_services
+from app.llm.services import build_ai_services, build_media_services
 from app.services.ingestion import IngestionDeps
 from app.storage.s3 import S3Storage
 
@@ -23,6 +23,7 @@ async def ingestion_deps(settings: Settings) -> AsyncIterator[IngestionDeps]:
     engine = create_engine(settings, task_scoped=True)
     redis = aioredis.from_url(settings.redis_url, health_check_interval=30, socket_keepalive=True)
     ai = build_ai_services(settings)
+    media = build_media_services(settings)
     try:
         yield IngestionDeps(
             sessionmaker=create_sessionmaker(engine),
@@ -33,6 +34,8 @@ async def ingestion_deps(settings: Settings) -> AsyncIterator[IngestionDeps]:
             max_upload_bytes=settings.max_upload_bytes,
             embedding_batch_size=settings.embedding_batch_size,
             youtube_proxy_url=settings.youtube_proxy_url or None,
+            transcriber=media.transcriber,
+            page_reader=media.page_reader,
         )
     finally:
         await redis.aclose()

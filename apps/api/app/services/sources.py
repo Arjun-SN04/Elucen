@@ -32,13 +32,44 @@ _FILE_TYPES: dict[str, tuple[SourceType, set[str]]] = {
     ".txt": (SourceType.txt, {"text/plain"}),
     ".md": (SourceType.md, {"text/markdown", "text/x-markdown", "text/plain"}),
     ".markdown": (SourceType.md, {"text/markdown", "text/x-markdown", "text/plain"}),
+    ".pptx": (SourceType.pptx, {"application/vnd.openxmlformats-officedocument.presentationml.presentation"}),
+    ".xlsx": (SourceType.xlsx, {"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),
+    ".csv": (SourceType.csv, {"text/csv", "text/plain", "application/vnd.ms-excel"}),
+    ".epub": (SourceType.epub, {"application/epub+zip"}),
+    ".mp3": (SourceType.audio, {"audio/mpeg"}),
+    ".m4a": (SourceType.audio, {"audio/mp4", "audio/x-m4a"}),
+    ".wav": (SourceType.audio, {"audio/wav", "audio/x-wav"}),
+    ".ogg": (SourceType.audio, {"audio/ogg"}),
+    ".flac": (SourceType.audio, {"audio/flac"}),
+    ".mp4": (SourceType.video, {"video/mp4"}),
+    ".webm": (SourceType.video, {"video/webm", "audio/webm"}),
 }
 CANONICAL_MIME = {
     SourceType.pdf: "application/pdf",
     SourceType.docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     SourceType.txt: "text/plain",
     SourceType.md: "text/markdown",
+    SourceType.pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    SourceType.xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    SourceType.csv: "text/csv",
+    SourceType.epub: "application/epub+zip",
 }
+# Media types depend on the extension, not just the source type.
+_EXTENSION_MIME = {
+    ".mp3": "audio/mpeg",
+    ".m4a": "audio/mp4",
+    ".wav": "audio/wav",
+    ".ogg": "audio/ogg",
+    ".flac": "audio/flac",
+    ".mp4": "video/mp4",
+    ".webm": "video/webm",
+}
+# The transcription service takes recordings up to this size.
+MAX_MEDIA_BYTES = 25 * 1024 * 1024
+SUPPORTED_FILES_MESSAGE = (
+    "Upload a PDF, Word, PowerPoint, Excel, CSV, EPUB, text or Markdown file, "
+    "or an audio or video recording (MP3, M4A, WAV, OGG, FLAC, MP4, WebM)."
+)
 _SAFE_NAME = re.compile(r"[^A-Za-z0-9._-]+")
 
 
@@ -62,7 +93,7 @@ class UploadTicket:
 def file_type_for(filename: str) -> SourceType:
     suffix = PurePath(filename).suffix.lower()
     if suffix not in _FILE_TYPES:
-        raise UnsupportedFile("Upload a PDF, Word (.docx), text (.txt) or Markdown (.md) file.")
+        raise UnsupportedFile(SUPPORTED_FILES_MESSAGE)
     return _FILE_TYPES[suffix][0]
 
 
@@ -92,6 +123,11 @@ async def create_upload(
     expires_in: int,
 ) -> UploadTicket:
     source_type = file_type_for(filename)
+    if source_type.is_media and size_bytes > MAX_MEDIA_BYTES:
+        raise FileTooLarge(
+            "Audio and video files can be up to 25 MB. Try a shorter or compressed recording.",
+            details={"max_bytes": MAX_MEDIA_BYTES},
+        )
     if size_bytes > max_bytes:
         raise FileTooLarge(
             f"This file is larger than the {max_bytes // (1024 * 1024)} MB limit.",
@@ -100,7 +136,7 @@ async def create_upload(
     if size_bytes <= 0:
         raise UnsupportedFile("This file is empty.")
     key = f"{_upload_prefix(workspace.id)}{uuid7()}/{_safe_filename(filename)}"
-    content_type = CANONICAL_MIME[source_type]
+    content_type = _EXTENSION_MIME.get(PurePath(filename).suffix.lower()) or CANONICAL_MIME[source_type]
     url = await storage.presigned_put(key, content_type=content_type, content_length=size_bytes)
     return UploadTicket(upload_url=url, storage_key=key, content_type=content_type, expires_in=expires_in)
 
@@ -122,9 +158,10 @@ async def register_file(
     size = await storage.size(storage_key)
     if size is None:
         raise AppError("The upload wasn't found. Upload the file again.", code="upload_missing")
-    if size > max_bytes:
+    limit = min(max_bytes, MAX_MEDIA_BYTES) if source_type.is_media else max_bytes
+    if size > limit:
         await storage.delete(storage_key)
-        raise FileTooLarge(f"This file is larger than the {max_bytes // (1024 * 1024)} MB limit.")
+        raise FileTooLarge(f"This file is larger than the {limit // (1024 * 1024)} MB limit.")
     existing = await session.scalar(
         select(Source.id).where(Source.workspace_id == workspace.id, Source.storage_key == storage_key)
     )
@@ -135,7 +172,7 @@ async def register_file(
         type=source_type,
         title=(title or "").strip()[:500] or _title_from_filename(filename),
         storage_key=storage_key,
-        mime_type=CANONICAL_MIME[source_type],
+        mime_type=_EXTENSION_MIME.get(PurePath(filename).suffix.lower()) or CANONICAL_MIME[source_type],
         size_bytes=size,
         created_by=user_id,
         metadata_={"filename": PurePath(filename).name, "title_locked": True},

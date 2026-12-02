@@ -90,6 +90,8 @@ class Settings(BaseSettings):
     # free tier), otherwise Groq's built-in browser search with GROQ_API_KEY.
     web_search_provider: Literal["auto", "tavily", "groq", "off"] = "auto"
     tavily_api_key: str = ""
+    # Vision model that reads scanned PDF pages.
+    ocr_model: str = "gemini/gemini-3.5-flash-lite"
     web_search_results: int = Field(default=5, ge=1, le=10)
 
     # Retrieval (see docs/RAG.md).

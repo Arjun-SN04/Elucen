@@ -51,6 +51,10 @@ def _join_lines(lines: list[str]) -> str:
     return out
 
 
+class ScannedPdf(ParseError):
+    """The PDF has no text layer (a scan); its pages need OCR."""
+
+
 def parse_pdf(data: bytes) -> ParsedDocument:
     try:
         doc = pymupdf.open(stream=data, filetype="pdf")
@@ -64,9 +68,7 @@ def parse_pdf(data: bytes) -> ParsedDocument:
         meta_title = (doc.metadata or {}).get("title") or None
 
     if not any(b.text.strip() for b in blocks):
-        raise ParseError(
-            "No text found in this PDF. It may be a scanned document; scanned PDFs aren't supported yet."
-        )
+        raise ScannedPdf("No text found in this PDF. It looks like a scanned document.")
 
     # Body size = the font size covering the most characters.
     weights: Counter[float] = Counter()

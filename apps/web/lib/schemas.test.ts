@@ -46,7 +46,9 @@ describe("sources", () => {
 
   it("explains unsupported files", () => {
     expect(fileProblem({ name: "notes.MD", size: 10 })).toBeNull();
-    expect(fileProblem({ name: "photo.png", size: 10 })).toMatch(/upload a PDF/);
+    expect(fileProblem({ name: "photo.png", size: 10 })).toMatch(/upload a document/);
+    expect(fileProblem({ name: "deck.PPTX", size: 10 })).toBeNull();
+    expect(fileProblem({ name: "talk.mp3", size: 30 * 1024 * 1024 })).toMatch(/limit for recordings/);
     expect(fileProblem({ name: "big.pdf", size: 60 * 1024 * 1024 }, 50)).toMatch(/larger than 50 MB/);
     expect(fileProblem({ name: "empty.txt", size: 0 })).toMatch(/empty/);
   });

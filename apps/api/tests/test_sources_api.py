@@ -9,6 +9,7 @@ from app.core.events import MemoryEventBus
 from app.core.jobs import RecordingJobQueue
 from app.db.models import Role
 from app.llm.services import AIServices
+from app.rag.parsing.media import FakePageReader, FakeTranscriber
 from app.services.ingestion import IngestionDeps, ingest
 from tests.conftest import ALICE, BOB, CAROL, FakeStorage, TokenFactory, add_member, create_workspace
 from tests.helpers import make_pdf
@@ -56,6 +57,8 @@ async def process(
         fast_chat=ai.fast,
         events=events,
         max_upload_bytes=50 * 1024 * 1024,
+        transcriber=FakeTranscriber(),
+        page_reader=FakePageReader(),
     )
     while jobs.ingest:
         await ingest(deps, jobs.ingest.pop(0))

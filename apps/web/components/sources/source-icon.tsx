@@ -1,5 +1,20 @@
 import { SlidingNumber } from "@animate-ui/react/primitives/texts/sliding-number";
-import { CircleAlert, CircleCheck, CirclePlay, FileText, FileType2, Globe, Hash, NotebookText, type LucideIcon } from "lucide-react";
+import {
+  AudioLines,
+  BookOpen,
+  CircleAlert,
+  CircleCheck,
+  CirclePlay,
+  FileText,
+  FileType2,
+  Film,
+  Globe,
+  Hash,
+  NotebookText,
+  Presentation,
+  Sheet,
+  type LucideIcon,
+} from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -15,6 +30,12 @@ const ICONS: Record<string, { icon: LucideIcon; label: string; className: string
   youtube: { icon: CirclePlay, label: "YouTube video", className: "text-red-600 dark:text-red-400" },
   web: { icon: Globe, label: "Web search result", className: "text-sky-600 dark:text-sky-400" },
   page: { icon: NotebookText, label: "Page", className: "text-muted-foreground" },
+  pptx: { icon: Presentation, label: "PowerPoint", className: "text-orange-600 dark:text-orange-400" },
+  xlsx: { icon: Sheet, label: "Excel spreadsheet", className: "text-green-600 dark:text-green-400" },
+  csv: { icon: Sheet, label: "CSV table", className: "text-green-600 dark:text-green-400" },
+  epub: { icon: BookOpen, label: "EPUB book", className: "text-amber-700 dark:text-amber-400" },
+  audio: { icon: AudioLines, label: "Audio recording", className: "text-violet-600 dark:text-violet-400" },
+  video: { icon: Film, label: "Video recording", className: "text-violet-600 dark:text-violet-400" },
 };
 
 export function sourceTypeLabel(type: string): string {

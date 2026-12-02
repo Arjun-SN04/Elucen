@@ -8,6 +8,7 @@ import { SourceIcon } from "@/components/sources/source-icon";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { TextViewer } from "@/components/viewer/text-viewer";
+import { MediaPlayer } from "@/components/viewer/media-player";
 import { YouTubePlayer } from "@/components/viewer/youtube-player";
 import { useCurrentWorkspace } from "@/components/workspace/workspace-context";
 import { useSource, useSourceFileUrl, useSourceText } from "@/hooks/use-sources";
@@ -41,7 +42,8 @@ export function SourceViewer() {
   const isPdf = target?.type === "pdf";
   const source = useSource(workspace.id, sourceId);
   const text = useSourceText(workspace.id, sourceId);
-  const fileUrl = useSourceFileUrl(workspace.id, sourceId, isPdf);
+  const isMedia = target?.type === "audio" || target?.type === "video";
+  const fileUrl = useSourceFileUrl(workspace.id, sourceId, isPdf || isMedia);
   const locator = target?.locator ?? {};
   const focus = findQuote(text.data, locator, target?.quote);
   const passage =
@@ -75,6 +77,9 @@ export function SourceViewer() {
       <>
         {target.type === "youtube" && videoId && (
           <YouTubePlayer videoId={videoId} startMs={locator.start_ms ?? 0} nonce={nonce} />
+        )}
+        {isMedia && fileUrl.data && (
+          <MediaPlayer url={fileUrl.data} kind={target.type as "audio" | "video"} startMs={locator.start_ms ?? 0} nonce={nonce} />
         )}
         {text.data !== undefined ? (
           <TextViewer
