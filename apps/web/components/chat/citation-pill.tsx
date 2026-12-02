@@ -22,7 +22,27 @@ export function citationLocation(citation: Citation): string {
   return citation.url ? citationDomain(citation) : locationLabel(asLocator(citation.locator));
 }
 
+let navigate: ((href: string) => void) | null = null;
+
+/** The workspace shell registers the router here so citations to pages can open them. */
+export function setCitationNavigator(fn: ((href: string) => void) | null) {
+  navigate = fn;
+}
+
+/** The page a citation points at, for citations of the workspace's own pages. */
+export function citationPageId(citation: Citation): string | null {
+  const id = (citation.locator as Record<string, unknown> | null)?.page_id;
+  return citation.source_type === "page" && typeof id === "string" ? id : null;
+}
+
 export function openCitation(citation: Citation) {
+  const pageId = citationPageId(citation);
+  if (pageId) {
+    const wid = window.location.pathname.match(/^\/w\/([^/]+)/)?.[1];
+    const href = wid ? `/w/${wid}/pages/${pageId}` : null;
+    if (href) (navigate ?? ((h: string) => window.location.assign(h)))(href);
+    return;
+  }
   if (citation.url) {
     // Only ever open http(s) pages from citations.
     if (/^https?:\/\//i.test(citation.url)) window.open(citation.url, "_blank", "noopener,noreferrer");
@@ -62,7 +82,9 @@ export function CitationPill({ citation }: { citation: Citation }) {
           </div>
           {location && <p className="text-muted-foreground text-xs">{location}</p>}
           <p className="text-muted-foreground line-clamp-5 text-xs leading-relaxed">{citation.quote}</p>
-          <p className="text-primary text-xs">{citation.url ? "Click to open the web page" : "Click to open the source"}</p>
+          <p className="text-primary text-xs">
+            {citation.url ? "Click to open the web page" : citationPageId(citation) ? "Click to open the page" : "Click to open the source"}
+          </p>
         </div>
       </HoverCardContent>
     </HoverCard>

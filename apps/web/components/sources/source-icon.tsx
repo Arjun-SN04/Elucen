@@ -1,5 +1,5 @@
 import { SlidingNumber } from "@animate-ui/react/primitives/texts/sliding-number";
-import { CircleAlert, CircleCheck, CirclePlay, FileText, FileType2, Globe, Hash, type LucideIcon } from "lucide-react";
+import { CircleAlert, CircleCheck, CirclePlay, FileText, FileType2, Globe, Hash, NotebookText, type LucideIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -14,6 +14,7 @@ const ICONS: Record<string, { icon: LucideIcon; label: string; className: string
   url: { icon: Globe, label: "Web page", className: "text-emerald-600 dark:text-emerald-400" },
   youtube: { icon: CirclePlay, label: "YouTube video", className: "text-red-600 dark:text-red-400" },
   web: { icon: Globe, label: "Web search result", className: "text-sky-600 dark:text-sky-400" },
+  page: { icon: NotebookText, label: "Page", className: "text-muted-foreground" },
 };
 
 export function sourceTypeLabel(type: string): string {

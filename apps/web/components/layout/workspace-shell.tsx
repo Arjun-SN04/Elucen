@@ -2,9 +2,10 @@
 
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 
+import { setCitationNavigator } from "@/components/chat/citation-pill";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { FullPageError, FullPageLoader } from "@/components/layout/full-page-state";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
@@ -21,6 +22,11 @@ import { useWorkspaceStore } from "@/stores/workspace-store";
 export function WorkspaceShell({ workspaceId, children }: { workspaceId: string; children: ReactNode }) {
   const workspace = useWorkspace(workspaceId);
   const setLast = useWorkspaceStore((s) => s.setLastWorkspaceId);
+  const router = useRouter();
+  useEffect(() => {
+    setCitationNavigator((href) => router.push(href));
+    return () => setCitationNavigator(null);
+  }, [router]);
 
   useEffect(() => {
     if (workspace.data) setLast(workspace.data.id);
@@ -76,6 +82,7 @@ function WorkspaceEvents({ workspaceId }: { workspaceId: string }) {
 }
 
 const PAGE_NAMES: [suffix: string, label: string][] = [
+  ["/pages", "Page"],
   ["/settings/members", "Members"],
   ["/settings", "Settings"],
   ["/account", "Account"],

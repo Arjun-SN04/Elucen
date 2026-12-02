@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 
 import { LogoMark } from "@/components/brand/logo";
 import { UserMenu } from "@/components/layout/user-menu";
+import { SidebarPages } from "@/components/pages/sidebar-pages";
 import { WorkspaceSwitcher } from "@/components/layout/workspace-switcher";
 import {
   Sidebar,
@@ -69,6 +70,7 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+        <SidebarPages />
       </SidebarContent>
       <SidebarFooter>
         <UserMenu />
