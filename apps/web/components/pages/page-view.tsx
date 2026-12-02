@@ -49,6 +49,7 @@ import { downloadText, safeFilename } from "@/lib/export-conversation";
 import { pageToMarkdown } from "@/lib/page-markdown";
 import { atLeast } from "@/lib/roles";
 import { cn } from "@/lib/utils";
+import { useRecentsStore } from "@/stores/recents-store";
 
 const SAVE_LABEL: Record<SaveState, string> = {
   saved: "Saved",
@@ -83,6 +84,10 @@ export function PageView({ pageId, addons }: { pageId: string; addons?: EditorAd
   const titleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const data = page.data;
+  const visit = useRecentsStore((s) => s.visit);
+  useEffect(() => {
+    if (data && !data.archived_at) visit(workspace.id, { type: "page", id: data.id, title: data.title, icon: data.icon });
+  }, [data, visit, workspace.id]);
   useEffect(() => {
     if (data) setTitle(data.title);
     // Only when a different page loads (or a version restore reloads it).

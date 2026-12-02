@@ -7,6 +7,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { setCitationNavigator } from "@/components/chat/citation-pill";
 import { AppSidebar } from "@/components/layout/app-sidebar";
+import { useAppShortcuts } from "@/components/search/shortcuts";
 import { FullPageError, FullPageLoader } from "@/components/layout/full-page-state";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -59,14 +60,7 @@ export function WorkspaceShell({ workspaceId, children }: { workspaceId: string;
       <SidebarProvider>
         <AppSidebar />
         <SidebarInset>
-          <header className="bg-background/80 sticky top-0 z-10 flex h-12 items-center gap-2 border-b px-3 backdrop-blur">
-            <SidebarTrigger aria-label="Toggle sidebar" />
-            <Separator orientation="vertical" className="mr-1 h-4" />
-            <WorkspaceBreadcrumb workspaceId={workspace.data.id} name={workspace.data.name} />
-            <div className="ml-auto">
-              <ThemeToggle />
-            </div>
-          </header>
+          <TopBar workspaceId={workspace.data.id} name={workspace.data.name} />
           <div className="flex-1">{children}</div>
         </SidebarInset>
       </SidebarProvider>
@@ -113,5 +107,22 @@ function WorkspaceBreadcrumb({ workspaceId, name }: { workspaceId: string; name:
         </span>
       )}
     </nav>
+  );
+}
+
+/** The sticky bar above every workspace page: sidebar toggle, breadcrumb, search, theme. */
+function TopBar({ workspaceId, name }: { workspaceId: string; name: string }) {
+  const { searchButton, dialogs } = useAppShortcuts();
+  return (
+    <header className="no-print bg-background/80 sticky top-0 z-10 flex h-12 items-center gap-2 border-b px-3 backdrop-blur">
+      <SidebarTrigger aria-label="Toggle sidebar" />
+      <Separator orientation="vertical" className="mr-1 h-4" />
+      <WorkspaceBreadcrumb workspaceId={workspaceId} name={name} />
+      <div className="ml-auto flex items-center gap-2">
+        {searchButton}
+        <ThemeToggle />
+      </div>
+      {dialogs}
+    </header>
   );
 }

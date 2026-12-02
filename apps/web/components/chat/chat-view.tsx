@@ -22,6 +22,7 @@ import {
 import { conversationMarkdown, downloadText, safeFilename } from "@/lib/export-conversation";
 import { ApiError } from "@/lib/api";
 import { useChatStore } from "@/stores/chat-store";
+import { useRecentsStore } from "@/stores/recents-store";
 
 export function ChatView({ conversationId }: { conversationId: string }) {
   const workspace = useCurrentWorkspace();
@@ -44,6 +45,11 @@ export function ChatView({ conversationId }: { conversationId: string }) {
     if (pending && pending.status !== "searching") clearPending(conversationId);
   }, [pending, conversationId, clearPending]);
 
+  const visit = useRecentsStore((s) => s.visit);
+  const convTitle = conversation.data?.title;
+  useEffect(() => {
+    if (convTitle) visit(workspace.id, { type: "chat", id: conversationId, title: convTitle });
+  }, [convTitle, conversationId, visit, workspace.id]);
   const loaded = conversation.data?.messages;
   const messages = useMemo(() => loaded ?? [], [loaded]);
   // While regenerating, hide the answer being replaced.

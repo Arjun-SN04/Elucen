@@ -1,9 +1,9 @@
 "use client";
 
-import { ArrowLeft, ExternalLink, MessageSquare, Pencil, RefreshCw, RotateCw, Sparkles, Trash2 } from "lucide-react";
+import { ArrowLeft, ExternalLink, MessageSquare, Pencil, RefreshCw, RotateCw, Sparkles, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDeleteSource } from "@/components/sources/confirm-delete-source";
@@ -25,6 +25,9 @@ import {
 } from "@/hooks/use-sources";
 import { asLocator, formatBytes, formatTimestamp, locationLabel } from "@/lib/locator";
 import { atLeast } from "@/lib/roles";
+import { cn } from "@/lib/utils";
+import { useRecentsStore } from "@/stores/recents-store";
+import { useFavorites, useToggleFavorite } from "@/hooks/use-pages";
 
 const PREVIEW_CHARS = 4000;
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -53,6 +56,13 @@ export function SourceDetail({ sourceId }: { sourceId: string }) {
   const refresh = useRefreshSource(workspace.id);
   const summarize = useSummarizeSource(workspace.id);
   const back = `/w/${workspace.id}/sources`;
+  const visit = useRecentsStore((st) => st.visit);
+  const favorites = useFavorites(workspace.id);
+  const toggleFavorite = useToggleFavorite(workspace.id);
+  const isFavorite = (favorites.data ?? []).some((f) => f.target_type === "source" && f.target_id === sourceId);
+  useEffect(() => {
+    if (source.data) visit(workspace.id, { type: "source", id: source.data.id, title: source.data.title, icon: source.data.type });
+  }, [source.data, visit, workspace.id]);
 
   if (source.isPending) {
     return (
@@ -117,6 +127,15 @@ export function SourceDetail({ sourceId }: { sourceId: string }) {
               <RotateCw className="size-4" aria-hidden /> Retry
             </Button>
           )}
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={isFavorite ? "Remove from favourites" : "Add to favourites"}
+            aria-pressed={isFavorite}
+            onClick={() => toggleFavorite.mutate({ type: "source", id: s.id, on: !isFavorite })}
+          >
+            <Star className={cn("size-4", isFavorite && "fill-amber-400 text-amber-400")} />
+          </Button>
           {canEdit && canRefresh(s) && (
             <Button
               variant="outline"

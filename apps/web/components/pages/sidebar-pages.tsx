@@ -44,6 +44,8 @@ import {
   useTrashPage,
   type PageNode,
 } from "@/hooks/use-pages";
+import { useReadySources } from "@/hooks/use-sources";
+import { SourceIcon } from "@/components/sources/source-icon";
 import { atLeast } from "@/lib/roles";
 import { PAGE_TEMPLATES } from "@/lib/page-templates";
 import { cn } from "@/lib/utils";
@@ -68,6 +70,9 @@ export function SidebarPages() {
   const byId = useMemo(() => new Map((pages.data ?? []).map((p) => [p.id, p])), [pages.data]);
   const activeId = pathname.match(/\/pages\/([^/]+)/)?.[1];
   const favPages = (favorites.data ?? []).filter((f) => f.target_type === "page" && byId.has(f.target_id));
+  const readySources = useReadySources(workspace.id);
+  const sourceById = useMemo(() => new Map((readySources.data ?? []).map((s) => [s.id, s])), [readySources.data]);
+  const favSources = (favorites.data ?? []).filter((f) => f.target_type === "source" && sourceById.has(f.target_id));
 
   async function newPage(parentId: string | null, template?: (typeof PAGE_TEMPLATES)[number]) {
     try {
@@ -205,7 +210,7 @@ export function SidebarPages() {
 
   return (
     <>
-      {favPages.length > 0 && (
+      {favPages.length + favSources.length > 0 && (
         <SidebarGroup className="group-data-[collapsible=icon]:hidden">
           <SidebarGroupLabel>Favourites</SidebarGroupLabel>
           <SidebarGroupContent>
@@ -223,6 +228,23 @@ export function SidebarPages() {
                     >
                       <span className="w-4 text-center text-[13px]">{p.icon ?? "📄"}</span>
                       <span className="truncate">{p.title || "Untitled"}</span>
+                    </Link>
+                  </SidebarMenuItem>
+                );
+              })}
+              {favSources.map((f) => {
+                const src = sourceById.get(f.target_id)!;
+                return (
+                  <SidebarMenuItem key={f.target_id}>
+                    <Link
+                      href={`/w/${workspace.id}/sources/${src.id}`}
+                      className={cn(
+                        "hover:bg-sidebar-accent flex h-7 items-center gap-1.5 rounded-md px-2 text-sm",
+                        pathname.endsWith(src.id) && "bg-sidebar-accent font-medium",
+                      )}
+                    >
+                      <SourceIcon type={src.type} className="size-3.5" />
+                      <span className="truncate">{src.title}</span>
                     </Link>
                   </SidebarMenuItem>
                 );

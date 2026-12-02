@@ -660,6 +660,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workspaces/{workspace_id}/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search
+         * @description Pages, sources, passages and the caller's conversations matching `q`, grouped.
+         */
+        get: operations["searchWorkspace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/workspaces/{workspace_id}/source-tags": {
         parameters: {
             query?: never;
@@ -1052,6 +1072,16 @@ export interface components {
              */
             workspace_id: string;
         };
+        /** ConversationHit */
+        ConversationHit: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+        };
         /** ConversationOut */
         ConversationOut: {
             /**
@@ -1433,6 +1463,20 @@ export interface components {
             /** Source Ids */
             source_ids?: string[] | null;
         };
+        /** PageHit */
+        PageHit: {
+            /** Icon */
+            icon: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Snippet */
+            snippet: string;
+            /** Title */
+            title: string;
+        };
         /** PageMove */
         PageMove: {
             /** After Id */
@@ -1588,6 +1632,29 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /** PassageHit */
+        PassageHit: {
+            /**
+             * Chunk Id
+             * Format: uuid
+             */
+            chunk_id: string;
+            /** Locator */
+            locator: {
+                [key: string]: unknown;
+            };
+            /** Snippet */
+            snippet: string;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Source Title */
+            source_title: string;
+            /** Source Type */
+            source_type: string;
+        };
         /**
          * Plan
          * @enum {string}
@@ -1607,6 +1674,29 @@ export interface components {
          * @enum {string}
          */
         Role: "owner" | "admin" | "editor" | "viewer";
+        /** SearchOut */
+        SearchOut: {
+            /** Conversations */
+            conversations: components["schemas"]["ConversationHit"][];
+            /** Pages */
+            pages: components["schemas"]["PageHit"][];
+            /** Passages */
+            passages: components["schemas"]["PassageHit"][];
+            /** Sources */
+            sources: components["schemas"]["SourceHit"][];
+        };
+        /** SourceHit */
+        SourceHit: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Type */
+            type: string;
+        };
         /** SourceOut */
         SourceOut: {
             /** Chunk Count */
@@ -5012,6 +5102,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PageDetailOut"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    searchWorkspace: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchOut"];
                 };
             };
             /** @description Not authenticated */
