@@ -213,3 +213,11 @@ Short records of non-obvious choices: what, why, and what else was considered. N
 - A failed web search doesn't fail the answer: it answers from the sources alone. Web search isn't recorded in `usage_events` yet (no usage kind for it).
 - Workspaces gained `description`, `starter_questions` (up to 5, shown on the workspace home) and `answer_settings` (`length` brief/balanced/detailed, `language` or auto, `allow_web_search`). Length and language are added to the answer prompt as "Workspace preferences"; the language name is sanitised before it goes into the prompt.
 - New endpoints: `GET /workspaces/{id}/usage` (counts for the settings page; any member) and `POST /workspaces/{id}/transfer-ownership` (owner only; the old owner becomes an admin).
+
+### D42. Pages, AI in pages, search, and more source types
+- Pages follow the spec's data model (`pages`, `page_content`, `page_versions`, plus `page_links` for backlinks and `favorites`). Sibling order uses fractional-index strings (`app/services/ordering.py`), so a move rewrites one row. Autosave keeps an automatic version at most every 10 minutes of editing; restoring saves the current state first.
+- Pages are indexed for chat by reusing ingestion: each page has a hidden `Source` of type `page` (excluded from source lists and counts), re-queued 20 s after a save; unchanged content skips re-embedding. Page passages carry `page_id` in their locator so citations open the page.
+- The editor is Tiptap 3 (block nodes, "/" menu via `@tiptap/suggestion`, drag handles, @mentions, Markdown for inserting AI output). Images are stored in the bucket under `page-assets/` and shown through short-lived presigned URLs.
+- AI in pages streams into a preview the user inserts, replaces or discards (never edits silently): `/ai/write` (transforms and continue), `/ai/draft` (cited section from sources), `/ai/ask` (answers from the open page).
+- Ctrl/Cmd+K search uses Postgres full-text search for passages (no embedding call per keystroke) plus ILIKE on page titles/text, source titles and the caller's chats.
+- New source types: audio/video (Groq Whisper, files up to 25 MB, no ffmpeg needed), scanned PDFs (Gemini reads rendered pages, first 40), PowerPoint, Excel, CSV and EPUB. Google Drive import is pending OAuth credentials.
