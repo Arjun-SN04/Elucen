@@ -1,6 +1,7 @@
 "use client";
 
 import { History, RotateCcw, Save } from "lucide-react";
+import type { PageDoc } from "@/hooks/use-pages";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -9,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fetchVersion, useRestoreVersion, useSaveVersion, useVersions } from "@/hooks/use-pages";
+import { diffLines } from "@/lib/diff";
 import { pageToMarkdown } from "@/lib/page-markdown";
 import { cn } from "@/lib/utils";
 
@@ -28,19 +30,24 @@ export function VersionHistory({
   onOpenChange,
   canRestore,
   onRestored,
+  current,
 }: {
   workspaceId: string;
   pageId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   canRestore: boolean;
-  onRestored: () => void;
+  /** Called with the restored document. */
+  onRestored: (doc: PageDoc, title: string) => void;
+  /** The page as it is now (title and document), to compare versions with. */
+  current: () => { title: string; doc: PageDoc };
 }) {
   const versions = useVersions(workspaceId, pageId, open);
   const save = useSaveVersion(workspaceId, pageId);
   const restore = useRestoreVersion(workspaceId, pageId);
   const [selected, setSelected] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ id: string; markdown: string } | null>(null);
+  const [view, setView] = useState<"preview" | "changes">("preview");
 
   async function select(id: string) {
     setSelected(id);
@@ -101,13 +108,37 @@ export function VersionHistory({
             )}
           </div>
           <div className="flex min-h-0 flex-col">
+            {selected && preview && (
+              <div className="flex items-center gap-3 border-b px-6 py-2">
+                <div className="bg-muted flex rounded-md p-0.5 text-xs">
+                  {(["preview", "changes"] as const).map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => setView(v)}
+                      className={cn("rounded px-2.5 py-1 capitalize", view === v ? "bg-background shadow-xs" : "text-muted-foreground")}
+                    >
+                      {v === "preview" ? "Preview" : "Changes"}
+                    </button>
+                  ))}
+                </div>
+                {view === "changes" && (
+                  <span className="text-muted-foreground text-xs">
+                    Restoring would <span className="text-emerald-600 dark:text-emerald-400">bring back</span> and{" "}
+                    <span className="text-red-600 dark:text-red-400">remove</span> these lines.
+                  </span>
+                )}
+              </div>
+            )}
             <div className="min-h-0 flex-1 overflow-y-auto p-6">
               {!selected ? (
-                <p className="text-muted-foreground text-sm">Choose a version to preview it.</p>
+                <p className="text-muted-foreground text-sm">Choose a version to preview it, or see what changed since.</p>
               ) : !preview ? (
                 <Skeleton className="h-40" />
-              ) : (
+              ) : view === "preview" ? (
                 <AnswerMarkdown text={preview.markdown} citations={[]} />
+              ) : (
+                <Changes before={pageToMarkdown(current().title, current().doc)} after={preview.markdown} />
               )}
             </div>
             {selected && canRestore && (
@@ -116,9 +147,9 @@ export function VersionHistory({
                   disabled={restore.isPending || !preview}
                   onClick={() =>
                     restore.mutate(selected, {
-                      onSuccess: () => {
+                      onSuccess: (page) => {
                         onOpenChange(false);
-                        onRestored();
+                        onRestored(page.doc as PageDoc, page.title);
                       },
                       onError: (error) => toast.error(error.message),
                     })
@@ -132,5 +163,33 @@ export function VersionHistory({
         </div>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** Line changes from the current page to a version. */
+function Changes({ before, after }: { before: string; after: string }) {
+  const lines = diffLines(before, after);
+  if (lines.every((l) => l.kind === "same")) {
+    return <p className="text-muted-foreground text-sm">This version is the same as the current page.</p>;
+  }
+  return (
+    <pre className="font-sans text-sm leading-relaxed whitespace-pre-wrap">
+      {lines.map((l, i) => (
+        <div
+          key={i}
+          className={cn(
+            "rounded-sm px-2",
+            l.kind === "added" && "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+            l.kind === "removed" && "bg-red-500/10 text-red-700 line-through decoration-red-400/60 dark:text-red-300",
+            l.kind === "same" && "text-muted-foreground",
+          )}
+        >
+          <span aria-hidden className="mr-2 inline-block w-3 select-none">
+            {l.kind === "added" ? "+" : l.kind === "removed" ? "−" : " "}
+          </span>
+          {l.text || "\u00a0"}
+        </div>
+      ))}
+    </pre>
   );
 }

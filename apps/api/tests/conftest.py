@@ -141,6 +141,9 @@ class FakeStorage:
     async def get(self, key: str) -> bytes:
         return self.objects[key]
 
+    async def put(self, key: str, data: bytes, *, content_type: str) -> None:
+        self.objects[key] = data
+
     async def size(self, key: str) -> int | None:
         data = self.objects.get(key)
         return None if data is None else len(data)

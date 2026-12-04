@@ -21,6 +21,7 @@ from app.db.models import Chunk, PageContent, Source, SourceStatus, SourceType, 
 from app.llm.client import ChatModel, LLMError
 from app.rag.chunking import ChunkedDocument, chunk_document, embedding_text
 from app.rag.embedding import Embedder, EmbeddingError
+from app.rag.parsing.docling_pdf import PdfConverter, parse_pdf_pages
 from app.rag.parsing.docx import parse_docx
 from app.rag.parsing.media import PageReader, Transcriber, ocr_pdf
 from app.rag.parsing.office import parse_csv, parse_epub, parse_pptx, parse_xlsx
@@ -53,6 +54,8 @@ class IngestionDeps:
     # Speech-to-text for audio and video, and OCR for scanned PDFs (None = not available).
     transcriber: Transcriber | None = None
     page_reader: PageReader | None = None
+    # Layout-aware PDF parsing (Docling), tried before PyMuPDF when set.
+    pdf_converter: PdfConverter | None = None
 
 
 class _Progress:
@@ -95,6 +98,13 @@ async def _parse_file(
     if actual != declared:
         raise ParseError(f"This file's content is {actual.value.upper()}, not {declared.value.upper()}.")
     if actual == SourceType.pdf:
+        if deps.pdf_converter is not None:
+            await progress(SourceStatus.processing, 22, "Reading the layout")
+            try:
+                pages = await asyncio.to_thread(deps.pdf_converter.pages, data)
+                return parse_pdf_pages(pages), actual
+            except Exception:  # Docling failed on this file: fall back to the standard parser
+                log.warning("docling_failed", exc_info=True)
         try:
             return await asyncio.to_thread(parse_pdf, data), actual
         except ScannedPdf:

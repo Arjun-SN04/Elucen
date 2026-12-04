@@ -6,6 +6,7 @@ import { useMemo, useRef, useState, type DragEvent } from "react";
 import { toast } from "sonner";
 
 import { AddLinkDialog } from "@/components/sources/add-link-dialog";
+import { GoogleDriveButton } from "@/components/sources/google-drive-button";
 import { ConfirmDeleteSource } from "@/components/sources/confirm-delete-source";
 import { EditSourceDialog, TagPill } from "@/components/sources/edit-source-dialog";
 import { SourceIcon, SourceStatus, sourceTypeLabel } from "@/components/sources/source-icon";
@@ -93,6 +94,7 @@ export function SourcesPage() {
         {canEdit && (
           <div className="flex gap-2">
             <AddLinkDialog workspaceId={workspace.id} />
+            <GoogleDriveButton workspaceId={workspace.id} />
             <Button onClick={() => fileInput.current?.click()}>
               <FileUp className="size-4" aria-hidden /> Upload files
             </Button>

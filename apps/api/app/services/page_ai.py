@@ -178,6 +178,7 @@ async def draft(
             items, embed_tokens = await retrieve(
                 session,
                 workspace_id=workspace_id,
+                viewer_id=user_id,
                 query=prompt,
                 embedder=ai.embedder,
                 reranker=ai.reranker,

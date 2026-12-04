@@ -14,6 +14,8 @@ x-api: &api
     context: ..
     dockerfile: infra/docker/api.Dockerfile
     target: prod
+    args:
+      INSTALL_DOCLING: ${INSTALL_DOCLING:-false}
   env_file: prod.env
   environment:
     ENVIRONMENT: production
@@ -36,7 +38,7 @@ services:
       - caddy_config:/config
     restart: unless-stopped
     logging: *logging
-    depends_on: [web, api]
+    depends_on: [web, api, collab]
 
   # One-shot jobs: database migrations (API tables, then Better Auth's tables).
   migrate:
@@ -75,16 +77,36 @@ services:
       target: prod
       args:
         NEXT_PUBLIC_API_URL: https://${DOMAIN}
+        NEXT_PUBLIC_COLLAB_URL: wss://${DOMAIN}/collab
         S3_PUBLIC_ENDPOINT_URL: ${S3_PUBLIC_ENDPOINT_URL:?set S3_PUBLIC_ENDPOINT_URL in prod.env}
         NEXT_PUBLIC_MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-50}
+        # Google Drive import (optional; all three or none).
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
+        NEXT_PUBLIC_GOOGLE_API_KEY: ${NEXT_PUBLIC_GOOGLE_API_KEY:-}
+        NEXT_PUBLIC_GOOGLE_APP_ID: ${NEXT_PUBLIC_GOOGLE_APP_ID:-}
     env_file: prod.env
     environment:
       ENVIRONMENT: production
       NODE_OPTIONS: --max-old-space-size=${WEB_MAX_HEAP_MB:-384}
+      API_INTERNAL_URL: http://api:8000
     restart: unless-stopped
     logging: *logging
     depends_on:
       web-migrate: { condition: service_completed_successfully }
+
+  # Real-time page editing (Hocuspocus). Needs COLLAB_SECRET in prod.env (the API has it too).
+  collab:
+    build:
+      context: ..
+      dockerfile: infra/docker/collab.Dockerfile
+      target: prod
+    env_file: prod.env
+    environment:
+      API_INTERNAL_URL: http://api:8000
+      NODE_OPTIONS: --max-old-space-size=${COLLAB_MAX_HEAP_MB:-256}
+    restart: unless-stopped
+    logging: *logging
+    depends_on: [api]
 
 volumes:
   caddy_data:

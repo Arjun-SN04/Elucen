@@ -11,8 +11,10 @@ WORKDIR /repo
 FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/
+COPY apps/collab/package.json apps/collab/
 COPY packages/api-client/package.json packages/api-client/
-RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
+COPY packages/editor-schema/package.json packages/editor-schema/
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile --filter "web..."
 
 FROM deps AS dev
 COPY packages packages
@@ -26,9 +28,17 @@ COPY apps/web apps/web
 # Public (browser) config and the security headers (CSP) are fixed at build time.
 ARG NEXT_PUBLIC_API_URL=http://localhost:8000
 ARG NEXT_PUBLIC_MAX_UPLOAD_MB=50
+ARG NEXT_PUBLIC_COLLAB_URL=
+ARG NEXT_PUBLIC_GOOGLE_CLIENT_ID=
+ARG NEXT_PUBLIC_GOOGLE_API_KEY=
+ARG NEXT_PUBLIC_GOOGLE_APP_ID=
 ARG S3_PUBLIC_ENDPOINT_URL=http://localhost:9000
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
     NEXT_PUBLIC_MAX_UPLOAD_MB=$NEXT_PUBLIC_MAX_UPLOAD_MB \
+    NEXT_PUBLIC_COLLAB_URL=$NEXT_PUBLIC_COLLAB_URL \
+    NEXT_PUBLIC_GOOGLE_CLIENT_ID=$NEXT_PUBLIC_GOOGLE_CLIENT_ID \
+    NEXT_PUBLIC_GOOGLE_API_KEY=$NEXT_PUBLIC_GOOGLE_API_KEY \
+    NEXT_PUBLIC_GOOGLE_APP_ID=$NEXT_PUBLIC_GOOGLE_APP_ID \
     S3_PUBLIC_ENDPOINT_URL=$S3_PUBLIC_ENDPOINT_URL
 # Placeholders so route modules can be evaluated during the build; real values
 # are provided at runtime.

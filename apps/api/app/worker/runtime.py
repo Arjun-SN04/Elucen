@@ -36,6 +36,7 @@ async def ingestion_deps(settings: Settings) -> AsyncIterator[IngestionDeps]:
             youtube_proxy_url=settings.youtube_proxy_url or None,
             transcriber=media.transcriber,
             page_reader=media.page_reader,
+            pdf_converter=media.pdf_converter,
         )
     finally:
         await redis.aclose()

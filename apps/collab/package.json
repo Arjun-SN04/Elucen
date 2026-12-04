@@ -1,0 +1,30 @@
+{
+  "name": "collab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Elucen's real-time collaboration server: Hocuspocus (Yjs) for page editing.",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "node dist/main.mjs",
+    "build": "esbuild src/main.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/main.mjs --banner:js=\"import { createRequire } from 'module'; const require = createRequire(import.meta.url);\"",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@elucen/editor-schema": "workspace:*",
+    "@hocuspocus/server": "^4.9.0",
+    "y-protocols": "^1.0.6",
+    "yjs": "^13.6.33"
+  },
+  "devDependencies": {
+    "@hocuspocus/provider": "^4.9.0",
+    "@types/node": "^24.0.0",
+    "@types/ws": "^8.18.1",
+    "esbuild": "^0.25.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.0",
+    "ws": "^8.18.3"
+  }
+}

@@ -129,3 +129,23 @@ class SourceUpdate(ApiModel):
 class TagCount(ApiModel):
     tag: str
     count: int
+
+
+class DriveImportIn(ApiModel):
+    """Files picked in Google Picker, with the short-lived token Google gave the browser."""
+
+    access_token: Annotated[str, StringConstraints(min_length=10, max_length=4096)]
+    file_ids: Annotated[
+        list[Annotated[str, StringConstraints(max_length=200)]], Field(min_length=1, max_length=20)
+    ]
+
+
+class DriveImportFailure(ApiModel):
+    file_id: str
+    name: str | None
+    error: str
+
+
+class DriveImportOut(ApiModel):
+    sources: list[SourceOut]
+    failed: list[DriveImportFailure]

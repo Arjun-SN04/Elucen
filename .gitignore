@@ -10,6 +10,7 @@ node_modules/
 out/
 *.tsbuildinfo
 .pnpm-store/
+apps/collab/dist/
 playwright-report/
 test-results/
 .e2e/

@@ -21,6 +21,7 @@ class ObjectStorage(Protocol):
     async def presigned_put(self, key: str, *, content_type: str, content_length: int) -> str: ...
     async def presigned_get(self, key: str, *, filename: str | None = None) -> str: ...
     async def get(self, key: str) -> bytes: ...
+    async def put(self, key: str, data: bytes, *, content_type: str) -> None: ...
     async def size(self, key: str) -> int | None: ...
     async def delete(self, key: str) -> None: ...
 
@@ -74,6 +75,11 @@ class S3Storage:
             return data
 
         return await asyncio.to_thread(_get)
+
+    async def put(self, key: str, data: bytes, *, content_type: str) -> None:
+        await asyncio.to_thread(
+            self._client.put_object, Bucket=self._bucket, Key=key, Body=data, ContentType=content_type
+        )
 
     async def size(self, key: str) -> int | None:
         def _head() -> int | None:

@@ -80,7 +80,7 @@ export function SidebarPages() {
       const page = await create.mutateAsync({
         parent_id: parentId,
         title: template?.title ?? "",
-        icon: null,
+        icon: template?.iconName ?? null,
         doc: template?.doc ?? null,
       });
       if (parentId) setExpanded((s) => new Set(s).add(parentId));

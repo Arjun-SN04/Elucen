@@ -1,30 +1,42 @@
 "use client";
 
+import { COLLAB_FIELD, CommentMark, PageMentionNode } from "@elucen/editor-schema";
+import type { HocuspocusProvider } from "@hocuspocus/provider";
+import Collaboration from "@tiptap/extension-collaboration";
+import CollaborationCaret from "@tiptap/extension-collaboration-caret";
 import { Details, DetailsContent, DetailsSummary } from "@tiptap/extension-details";
 import { DragHandle } from "@tiptap/extension-drag-handle-react";
 import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
-import Mention from "@tiptap/extension-mention";
 import { TableKit } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { Markdown } from "@tiptap/markdown";
 import StarterKit from "@tiptap/starter-kit";
-import { FileText, GripVertical } from "lucide-react";
+import { GripVertical } from "lucide-react";
 import { common, createLowlight } from "lowlight";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
+import type * as Y from "yjs";
 
 import { Callout, PageImage } from "@/components/editor/nodes";
 import { SlashCommands, type SlashHandlers } from "@/components/editor/slash-command";
 import { suggestionRenderer, type SuggestionItem } from "@/components/editor/suggestion-list";
 import { savePageContent, uploadPageAsset, type PageDoc, type PageItem } from "@/hooks/use-pages";
+import { pageIcon } from "@/lib/page-icons";
 
 const lowlight = createLowlight(common);
 const SAVE_DELAY_MS = 800;
 
 export type SaveState = "saved" | "saving" | "unsaved" | "error";
+
+/** A live editing session: the shared document, its connection, and how you appear to others. */
+export interface EditorCollab {
+  provider: HocuspocusProvider;
+  ydoc: Y.Doc;
+  user: { name: string; color: string };
+}
 
 async function insertImages(editor: Editor, workspaceId: string, files: File[], pos?: number) {
   for (const file of files.filter((f) => f.type.startsWith("image/"))) {
@@ -52,6 +64,8 @@ export function PageEditor({
   onSaveState,
   onReady,
   slash,
+  collab,
+  onCommentClick,
 }: {
   workspaceId: string;
   pageId: string;
@@ -62,6 +76,10 @@ export function PageEditor({
   onSaveState?: (state: SaveState) => void;
   onReady?: (editor: Editor) => void;
   slash?: Omit<SlashHandlers, "pickImage">;
+  /** Live editing: the document comes from (and is saved by) the collaboration server. */
+  collab?: EditorCollab | null;
+  /** Clicking commented text opens its thread. */
+  onCommentClick?: (threadId: string) => void;
 }) {
   const router = useRouter();
   const pagesRef = useRef(pages);
@@ -92,11 +110,29 @@ export function PageEditor({
 
   const extensions = useMemo(
     () => [
-      StarterKit.configure({ codeBlock: false, link: { openOnClick: false, autolink: true } }),
+      // With live editing, undo history comes from the shared document (per person).
+      StarterKit.configure({
+        codeBlock: false,
+        link: { openOnClick: false, autolink: true },
+        ...(collab ? { undoRedo: false as const } : {}),
+      }),
+      CommentMark,
+      ...(collab
+        ? [
+            Collaboration.configure({ document: collab.ydoc, field: COLLAB_FIELD }),
+            CollaborationCaret.configure({ provider: collab.provider, user: collab.user }),
+          ]
+        : []),
       Placeholder.configure({
         includeChildren: true,
-        placeholder: ({ node }) =>
-          node.type.name === "heading" ? `Heading ${node.attrs.level}` : "Write something, or type “/” for commands…",
+        placeholder: ({ editor, node, pos }) => {
+          if (node.type.name === "heading") return `Heading ${node.attrs.level}`;
+          const parent = editor.state.doc.resolve(pos).parent.type.name;
+          if (parent === "taskItem") return "To-do";
+          if (parent === "listItem") return "List item";
+          if (parent === "tableCell" || parent === "tableHeader") return "";
+          return "Write something, or type “/” for commands…";
+        },
       }),
       TaskList,
       TaskItem.configure({ nested: true }),
@@ -109,7 +145,7 @@ export function PageEditor({
       PageImage.configure({ workspaceId }),
       // Lets AI output (Markdown) be inserted as real blocks.
       Markdown,
-      Mention.configure({
+      PageMentionNode.configure({
         HTMLAttributes: { class: "page-mention" },
         renderText: ({ node }) => `@${node.attrs.label ?? "page"}`,
         suggestion: {
@@ -118,7 +154,7 @@ export function PageEditor({
             pagesRef.current
               .filter((p) => p.id !== pageId && (p.title || "Untitled").toLowerCase().includes(query.toLowerCase()))
               .slice(0, 8)
-              .map((p) => ({ id: p.id, title: p.title || "Untitled", emoji: p.icon, icon: FileText, description: "Link to page" })),
+              .map((p) => ({ id: p.id, title: p.title || "Untitled", icon: pageIcon(p.icon), description: "Link to page" })),
           command: ({ editor, range, props }) => {
             const item = props as unknown as SuggestionItem;
             editor
@@ -132,10 +168,6 @@ export function PageEditor({
           },
           render: suggestionRenderer("No pages match") as never,
         },
-      }).extend({
-        addAttributes() {
-          return { ...this.parent?.(), kind: { default: "page" } };
-        },
       }),
       SlashCommands.configure({
         handlers: { ...slash, pickImage: () => fileInput.current?.click() },
@@ -143,13 +175,14 @@ export function PageEditor({
     ],
     // The editor is created once per page; handlers read refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [workspaceId, pageId],
+    [workspaceId, pageId, collab?.ydoc],
   );
 
   const editor = useEditor(
     {
       extensions,
-      content: initialDoc,
+      // A live document fills in from the collaboration server instead.
+      content: collab ? undefined : initialDoc,
       editable,
       immediatelyRender: false,
       editorProps: {
@@ -176,6 +209,7 @@ export function PageEditor({
         }, 0);
       },
       onUpdate: ({ editor }) => {
+        if (collab) return; // the collaboration server saves
         const json = editor.getJSON();
         if (baseline.current === null || JSON.stringify(json) === baseline.current) return;
         baseline.current = "";
@@ -185,7 +219,7 @@ export function PageEditor({
         timer.current = setTimeout(() => void flush(), SAVE_DELAY_MS);
       },
     },
-    [pageId],
+    [pageId, collab?.ydoc],
   );
   const editorRef = useRef<Editor | null>(null);
   editorRef.current = editor;
@@ -220,9 +254,14 @@ export function PageEditor({
     <div
       className="relative"
       onClick={(e) => {
-        const mention = (e.target as HTMLElement).closest<HTMLElement>(".page-mention");
-        const id = mention?.dataset.id;
-        if (id) router.push(`/w/${workspaceId}/pages/${id}`);
+        const target = e.target as HTMLElement;
+        const id = target.closest<HTMLElement>(".page-mention")?.dataset.id;
+        if (id) {
+          router.push(`/w/${workspaceId}/pages/${id}`);
+          return;
+        }
+        const thread = target.closest<HTMLElement>(".comment-mark")?.dataset.threadId;
+        if (thread) onCommentClick?.(thread);
       }}
     >
       {editable && (

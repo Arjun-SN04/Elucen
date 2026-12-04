@@ -5,7 +5,7 @@ export interface RecentItem {
   type: "page" | "source" | "chat";
   id: string;
   title: string;
-  /** Page emoji or source type. */
+  /** Page icon name or source type. */
   icon?: string | null;
 }
 

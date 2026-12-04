@@ -29,6 +29,10 @@ dependencies = [
     "youtube-transcript-api>=1.2.5",
 ]
 
+[project.optional-dependencies]
+# Layout-aware PDF parsing (PDF_PARSER=docling). Large: pulls in PyTorch and layout models.
+docling = ["docling>=2.60"]
+
 [dependency-groups]
 dev = [
     "boto3-stubs[s3]>=1.44.13",
@@ -59,7 +63,7 @@ plugins = ["pydantic.mypy"]
 files = ["app"]
 
 [[tool.mypy.overrides]]
-module = ["uuid_utils.*", "celery.*", "trafilatura.*", "docx.*", "pgvector.*", "lxml.*", "pptx.*"]
+module = ["uuid_utils.*", "celery.*", "trafilatura.*", "docx.*", "pgvector.*", "lxml.*", "pptx.*", "docling.*"]
 ignore_missing_imports = true
 
 # PyMuPDF's bindings are only partly annotated.

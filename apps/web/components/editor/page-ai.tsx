@@ -12,6 +12,7 @@ import {
   Languages,
   List,
   MessageCircleQuestion,
+  MessageSquarePlus,
   Minimize2,
   PenLine,
   RefreshCw,
@@ -44,6 +45,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { draftToMarkdown, usePageAi, type PageAiKind } from "@/hooks/use-page-ai";
+import { savePageVersion } from "@/hooks/use-pages";
 import { cn } from "@/lib/utils";
 
 type Mode = "replace" | "insert";
@@ -86,8 +88,10 @@ export function usePageAiAddons(workspaceId: string, pageId: string, canEdit: bo
     start(editor, { kind: "write", label, body: { action, text: sel.text, ...extra }, mode: "replace" }, sel);
   }
 
-  function apply(editor: Editor, mode: Mode) {
+  async function apply(editor: Editor, mode: Mode) {
     if (!job || !ai.result) return;
+    // Keep the page as it was, so the AI edit can be undone from version history.
+    await savePageVersion(workspaceId, pageId, "ai_edit").catch(() => {});
     const markdown = job.kind === "draft" ? draftToMarkdown(ai.result.text, ai.result.citations) : ai.result.text;
     const chain = editor.chain().focus();
     if (mode === "replace" && job.to > job.from) chain.insertContentAt({ from: job.from, to: job.to }, markdown, { contentType: "markdown" });
@@ -150,7 +154,7 @@ export function usePageAiAddons(workspaceId: string, pageId: string, canEdit: bo
       }
     : undefined;
 
-  const panel = (editor: Editor) => (
+  const panel: NonNullable<EditorAddons["panel"]> = (editor, extras) => (
     <>
       {canEdit && (
         <BubbleMenu
@@ -215,6 +219,11 @@ export function usePageAiAddons(workspaceId: string, pageId: string, canEdit: bo
               </DropdownMenuSub>
             </DropdownMenuContent>
           </DropdownMenu>
+          {extras?.onComment && (
+            <Button size="sm" variant="ghost" className="h-7 gap-1.5 px-2 text-xs font-medium" onClick={extras.onComment}>
+              <MessageSquarePlus className="size-3.5" /> Comment
+            </Button>
+          )}
           <span className="bg-border mx-0.5 h-5 w-px" />
           {[
             { icon: Bold, label: "Bold", mark: "bold", run: () => editor.chain().focus().toggleBold().run() },
@@ -311,11 +320,11 @@ export function usePageAiAddons(workspaceId: string, pageId: string, canEdit: bo
               <RefreshCw className="size-3.5" /> Try again
             </Button>
             {job.to > job.from && (
-              <Button size="sm" variant="outline" disabled={ai.result.status !== "done"} onClick={() => apply(editor, "insert")}>
+              <Button size="sm" variant="outline" disabled={ai.result.status !== "done"} onClick={() => void apply(editor, "insert")}>
                 <ArrowDownToLine className="size-3.5" /> Insert below
               </Button>
             )}
-            <Button size="sm" disabled={ai.result.status !== "done"} onClick={() => apply(editor, job.to > job.from ? "replace" : "insert")}>
+            <Button size="sm" disabled={ai.result.status !== "done"} onClick={() => void apply(editor, job.to > job.from ? "replace" : "insert")}>
               {job.to > job.from ? <Replace className="size-3.5" /> : <Check className="size-3.5" />}
               {job.to > job.from ? "Replace selection" : "Insert"}
             </Button>

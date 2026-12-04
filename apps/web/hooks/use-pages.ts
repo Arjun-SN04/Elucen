@@ -194,13 +194,19 @@ export async function fetchVersion(workspaceId: string, pageId: string, versionI
   );
 }
 
+/** Keep the current state as a version: on request, or just before AI output goes into the page. */
+export async function savePageVersion(workspaceId: string, pageId: string, reason: "manual" | "ai_edit" = "manual") {
+  return unwrap(
+    await api.POST("/v1/workspaces/{workspace_id}/pages/{page_id}/versions", {
+      params: { ...pagePath(workspaceId, pageId), query: { reason } },
+    }),
+  );
+}
+
 export function useSaveVersion(workspaceId: string, pageId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async () =>
-      unwrap(
-        await api.POST("/v1/workspaces/{workspace_id}/pages/{page_id}/versions", { params: pagePath(workspaceId, pageId) }),
-      ),
+    mutationFn: async () => savePageVersion(workspaceId, pageId),
     onSuccess: () => void qc.invalidateQueries({ queryKey: pageKeys.versions(workspaceId, pageId) }),
   });
 }
@@ -219,6 +225,39 @@ export function useRestoreVersion(workspaceId: string, pageId: string) {
       patchList(qc, workspaceId, page);
       void qc.invalidateQueries({ queryKey: pageKeys.versions(workspaceId, pageId) });
     },
+  });
+}
+
+export function useSetSharing(workspaceId: string, pageId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (visibility: Schemas["PageSharingIn"]["visibility"]) =>
+      unwrap(
+        await api.PUT("/v1/workspaces/{workspace_id}/pages/{page_id}/sharing", {
+          params: pagePath(workspaceId, pageId),
+          body: { visibility },
+        }),
+      ),
+    onSuccess: (sharing) => {
+      qc.setQueryData<PageDetail>(pageKeys.detail(workspaceId, pageId), (d) => (d ? { ...d, ...sharing } : d));
+      qc.setQueryData<PageItem[]>(pageKeys.list(workspaceId), (list) =>
+        list?.map((p) => (p.id === pageId ? { ...p, visibility: sharing.visibility } : p)),
+      );
+    },
+  });
+}
+
+export function useRotateShareLink(workspaceId: string, pageId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () =>
+      unwrap(
+        await api.POST("/v1/workspaces/{workspace_id}/pages/{page_id}/sharing/rotate", {
+          params: pagePath(workspaceId, pageId),
+        }),
+      ),
+    onSuccess: (sharing) =>
+      qc.setQueryData<PageDetail>(pageKeys.detail(workspaceId, pageId), (d) => (d ? { ...d, ...sharing } : d)),
   });
 }
 

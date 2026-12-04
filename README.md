@@ -4,10 +4,12 @@ An AI knowledge workspace: bring your sources together and get answers you can v
 
 The full product spec is in [docs/SPEC.md](docs/SPEC.md), technical decisions are in [docs/DECISIONS.md](docs/DECISIONS.md), and the RAG pipeline is described in [docs/RAG.md](docs/RAG.md).
 
-**Status: Phase 1 (Knowledge base + RAG chat).**
+**Status: Phase 3 (collaboration).**
 
 - **Phase 0:** accounts, workspaces, members, roles and invitations.
 - **Phase 1:** sources (PDF, DOCX, TXT, Markdown, web pages, YouTube) with live processing progress; chat with streamed answers that cite the exact page or timestamp; a source viewer that opens at the citation.
+- **Phase 2:** pages with a block editor, AI inside pages, Ctrl/Cmd+K search, and more source types (audio and video, scanned PDFs, PowerPoint, Excel, CSV, EPUB).
+- **Phase 3:** several people editing one page live (cursors and avatars), comments with @mentions and in-app notifications, version history with a diff view and a snapshot before every AI edit, page sharing (only me, workspace, or a public read-only link), Google Drive import, and optional Docling for complex PDFs.
 
 ## Repository layout
 
@@ -15,7 +17,9 @@ The full product spec is in [docs/SPEC.md](docs/SPEC.md), technical decisions ar
 | --- | --- |
 | `apps/web` | Next.js 15 app: UI and Better Auth (sign-in, sessions, JWT issuance) |
 | `apps/api` | FastAPI app and Celery worker: domain logic, authorization, ingestion, retrieval, answers |
+| `apps/collab` | Live-editing server (Hocuspocus, Yjs). Checks access and saves pages through the API |
 | `packages/api-client` | TypeScript client generated from the API's OpenAPI schema |
+| `packages/editor-schema` | The page document schema, shared by the editor and the collab server |
 | `infra/` | Docker Compose for development (Postgres + pgvector, Redis, MinIO, Mailpit, api, worker, web) and production (Caddy, web, api, worker; data in cloud services), Dockerfiles |
 | `docs/` | Spec, decision log, RAG design note, deployment guide |
 
@@ -44,6 +48,8 @@ Open http://localhost:3000 and create an account. The verification email arrives
 - **Chat:** ask a question. Hover a citation to preview it; click it to open the source at that page or moment.
 - **Members → Invite people:** invite someone; their invite email also appears in Mailpit.
 
+**Live editing** needs `COLLAB_SECRET` in `.env` (any random string of 32+ characters: `openssl rand -base64 36`). `make setup` doesn't create it for you. Without it, the collab server won't start and pages save over the API instead (one editor at a time).
+
 To skip the verification email while developing, set `REQUIRE_EMAIL_VERIFICATION=false` in `.env` and restart (`make up`). New accounts are then signed in right away. Both apps refuse this setting in production.
 
 ### Running the apps on your machine (faster reloads)
@@ -51,7 +57,7 @@ To skip the verification email while developing, set `REQUIRE_EMAIL_VERIFICATION
 ```bash
 make infra        # postgres, redis, minio, mailpit in Docker
 make migrate      # Alembic + Better Auth tables
-make dev          # api on :8000, worker, and web on :3000 with hot reload
+make dev          # api on :8000, worker, web on :3000 and collab on :1234, with hot reload
 make seed         # optional: demo@elucen.local / elucen-demo-password
 ```
 

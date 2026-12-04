@@ -1,8 +1,9 @@
 import uuid
-from collections.abc import AsyncIterable
+from collections.abc import AsyncIterable, AsyncIterator
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Request, status
+import httpx
+from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from app.core.deps import (
@@ -22,6 +23,9 @@ from app.rag.types import ParseError
 from app.schemas.common import Page
 from app.schemas.source import (
     ChunkOut,
+    DriveImportFailure,
+    DriveImportIn,
+    DriveImportOut,
     FileSourceCreate,
     FileUrlOut,
     SourceCreate,
@@ -33,6 +37,7 @@ from app.schemas.source import (
     UploadUrlOut,
     UploadUrlRequest,
 )
+from app.services import gdrive
 from app.services import sources as svc
 from app.services.pagination import DEFAULT_LIMIT, MAX_LIMIT
 
@@ -97,6 +102,44 @@ async def create_source(
     await session.commit()
     jobs.enqueue_ingest(source.id)
     return SourceOut.build(source)
+
+
+async def drive_http() -> AsyncIterator[httpx.AsyncClient]:
+    async with gdrive.new_client() as client:
+        yield client
+
+
+@router.post(
+    "/sources/google-drive", status_code=status.HTTP_201_CREATED, operation_id="importFromGoogleDrive"
+)
+async def import_from_google_drive(
+    body: DriveImportIn,
+    ctx: EditorCtx,
+    session: SessionDep,
+    storage: StorageDep,
+    settings: SettingsDep,
+    jobs: JobQueueDep,
+    client: Annotated[httpx.AsyncClient, Depends(drive_http)],
+) -> DriveImportOut:
+    """Import files picked in Google Drive. Google Docs, Sheets and Slides become Word, Excel and
+    PowerPoint files. The access token is used once and not stored."""
+    created, failed = await gdrive.import_files(
+        session,
+        storage,
+        client,
+        ctx.workspace,
+        ctx.user.id,
+        access_token=body.access_token,
+        file_ids=body.file_ids,
+        max_bytes=settings.max_upload_bytes,
+    )
+    await session.commit()
+    for source in created:
+        jobs.enqueue_ingest(source.id)
+    return DriveImportOut(
+        sources=[SourceOut.build(s) for s in created],
+        failed=[DriveImportFailure(file_id=f.file_id, name=f.name, error=f.error) for f in failed],
+    )
 
 
 @router.get("/sources", operation_id="listSources")

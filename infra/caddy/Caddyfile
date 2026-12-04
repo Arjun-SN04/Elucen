@@ -15,6 +15,11 @@
 		}
 	}
 
+	# Real-time page editing (WebSocket) on the same origin.
+	handle_path /collab* {
+		reverse_proxy collab:1234
+	}
+
 	handle {
 		reverse_proxy web:3000
 	}

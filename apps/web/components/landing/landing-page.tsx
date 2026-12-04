@@ -97,11 +97,11 @@ function Point({ icon: Icon, step, title, text }: { icon: LucideIcon; step: numb
   );
 }
 
-export function LandingPage() {
+export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
   return (
     <SmoothScroll>
     <div className="bg-background text-foreground min-h-svh">
-      <SiteHeader />
+      <SiteHeader signedIn={signedIn} />
 
       <main>
         {/* ---------------------------------------------------------------- hero */}

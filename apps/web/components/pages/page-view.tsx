@@ -8,21 +8,25 @@ import {
   FileText,
   ImagePlus,
   Link2,
+  MessageSquare,
   MoreHorizontal,
   Printer,
-  SmilePlus,
+  Shapes,
   Star,
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { beginThread, CommentsPanel, type PendingThread } from "@/components/comments/comments-panel";
 import { PageEditor, type SaveState } from "@/components/editor/page-editor";
-import { EmojiPicker } from "@/components/pages/emoji-picker";
+import { IconPicker } from "@/components/pages/icon-picker";
 import { COVER_GRADIENTS, PageCover } from "@/components/pages/page-cover";
 import { PageIcon } from "@/components/pages/page-icon";
+import { Presence } from "@/components/pages/presence";
+import { ShareMenu } from "@/components/pages/share-menu";
 import { VersionHistory } from "@/components/pages/version-history";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,6 +39,8 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentWorkspace } from "@/components/workspace/workspace-context";
+import { useCollab, type CollabStatus } from "@/hooks/use-collab";
+import { toThreads, useComments } from "@/hooks/use-comments";
 import {
   uploadPageAsset,
   useFavorites,
@@ -46,11 +52,28 @@ import {
   type PageDoc,
 } from "@/hooks/use-pages";
 import { ApiError } from "@/lib/api";
+import { useSession } from "@/lib/auth-client";
+import { COLLAB_URL, colorFor } from "@/lib/collab";
+import { newThreadId, removeCommentMark } from "@/lib/comment-marks";
 import { downloadText, safeFilename } from "@/lib/export-conversation";
 import { pageToMarkdown } from "@/lib/page-markdown";
 import { atLeast } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { useRecentsStore } from "@/stores/recents-store";
+
+/** The large page icon above the title: a quiet bordered tile with a line icon. */
+const ICON_TILE = "bg-card relative grid size-16 place-items-center rounded-2xl border shadow-xs";
+
+const LIVE_LABEL: Record<CollabStatus, string> = {
+  connecting: "Connecting…",
+  synced: "Saved",
+  saving: "Saving…",
+  offline: "Offline · changes will sync when you reconnect",
+  denied: "Read-only",
+};
+
+/** How long to wait for the live document before showing the saved copy read-only. */
+const LIVE_TIMEOUT_MS = 6000;
 
 const SAVE_LABEL: Record<SaveState, string> = {
   saved: "Saved",
@@ -62,7 +85,7 @@ const SAVE_LABEL: Record<SaveState, string> = {
 /** Hooks AI features into the editor; set by the AI commands module. */
 export type EditorAddons = {
   slash?: React.ComponentProps<typeof PageEditor>["slash"];
-  panel?: (editor: Editor) => React.ReactNode;
+  panel?: (editor: Editor, extras?: { onComment?: () => void }) => React.ReactNode;
 };
 
 export function PageView({ pageId, addons }: { pageId: string; addons?: EditorAddons }) {
@@ -83,6 +106,30 @@ export function PageView({ pageId, addons }: { pageId: string; addons?: EditorAd
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const coverInput = useRef<HTMLInputElement>(null);
   const titleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const session = useSession();
+  const me = session.data?.user;
+  const live = useCollab(pageId, Boolean(COLLAB_URL));
+  const [liveTimedOut, setLiveTimedOut] = useState(false);
+  const comments = useComments(workspace.id, pageId);
+  const searchParams = useSearchParams();
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [activeThread, setActiveThread] = useState<string | null>(null);
+  const [pending, setPending] = useState<PendingThread | null>(null);
+
+  // A notification or email link (?comment=<thread>) opens that thread.
+  const linkedThread = searchParams.get("comment");
+  useEffect(() => {
+    if (!linkedThread) return;
+    setCommentsOpen(true);
+    setActiveThread(linkedThread);
+  }, [linkedThread]);
+
+  useEffect(() => {
+    setLiveTimedOut(false);
+    if (!live || live.ready) return;
+    const t = setTimeout(() => setLiveTimedOut(true), LIVE_TIMEOUT_MS);
+    return () => clearTimeout(t);
+  }, [live, live?.ready]);
 
   const data = page.data;
   const visit = useRecentsStore((s) => s.visit);
@@ -144,6 +191,36 @@ export function PageView({ pageId, addons }: { pageId: string; addons?: EditorAd
 
   const doc = (editor?.getJSON() ?? data.doc) as PageDoc;
 
+  // Live editing once the shared document has synced; until then (or if the collaboration server
+  // can't be reached or refuses) the saved copy is shown read-only.
+  const useLive = Boolean(live?.ready) && live?.status !== "denied";
+  const waitingForLive = Boolean(live) && !useLive && !liveTimedOut && live?.status !== "denied";
+  const collab =
+    live && useLive
+      ? { provider: live.provider, ydoc: live.ydoc, user: { name: me?.name || me?.email || "Someone", color: colorFor(me?.id ?? "") } }
+      : null;
+  const editorEditable = editable && (!live || useLive);
+
+  const threads = toThreads(comments.data ?? []);
+  const openThreads = threads.filter((t) => !t.root.resolved_at).length;
+  const resolvedAnchors = threads.filter((t) => t.root.resolved_at && t.root.anchor).map((t) => t.root.anchor!);
+  const activeAnchor = threads.find((t) => t.root.id === activeThread)?.root.anchor ?? activeThread;
+
+  function startComment() {
+    if (!editor) return;
+    const thread = beginThread(editor, newThreadId());
+    if (!thread) return;
+    setPending(thread);
+    setActiveThread(null);
+    setCommentsOpen(true);
+  }
+
+  function openThreadByAnchor(anchor: string) {
+    const thread = threads.find((t) => t.root.anchor === anchor);
+    setActiveThread(thread?.root.id ?? anchor);
+    setCommentsOpen(true);
+  }
+
   return (
     <div className="flex min-h-full flex-col">
       {/* Top bar */}
@@ -151,16 +228,36 @@ export function PageView({ pageId, addons }: { pageId: string; addons?: EditorAd
         <nav aria-label="Page path" className="text-muted-foreground flex min-w-0 flex-1 items-center gap-1 text-sm">
           {data.ancestors.map((a) => (
             <span key={a.id} className="flex min-w-0 items-center gap-1">
-              <Link href={`/w/${workspace.id}/pages/${a.id}`} className="hover:text-foreground truncate">
-                {a.icon ? `${a.icon} ` : ""}
-                {a.title || "Untitled"}
+              <Link href={`/w/${workspace.id}/pages/${a.id}`} className="hover:text-foreground flex min-w-0 items-center gap-1.5">
+                <PageIcon icon={a.icon} className="size-3.5" />
+                <span className="truncate">{a.title || "Untitled"}</span>
               </Link>
               <ChevronRight className="size-3.5 shrink-0" />
             </span>
           ))}
-          <span className="text-foreground truncate">{title || "Untitled"}</span>
+          <span className="text-foreground flex min-w-0 items-center gap-1.5">
+            <PageIcon icon={data.icon} className="size-3.5" />
+            <span className="truncate">{title || "Untitled"}</span>
+          </span>
         </nav>
-        {editable && <span className="text-muted-foreground hidden text-xs sm:inline">{SAVE_LABEL[saveState]}</span>}
+        {live && <Presence others={live.others} />}
+        {editable && (
+          <span className="text-muted-foreground hidden max-w-56 truncate text-xs sm:inline">
+            {live ? (useLive ? LIVE_LABEL[live.status] : "Reconnecting…") : SAVE_LABEL[saveState]}
+          </span>
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-8 gap-1.5"
+          aria-label={`Comments${openThreads ? `, ${openThreads} open` : ""}`}
+          aria-pressed={commentsOpen}
+          onClick={() => setCommentsOpen((o) => !o)}
+        >
+          <MessageSquare className="size-4" />
+          {openThreads > 0 && <span className="text-xs tabular-nums">{openThreads}</span>}
+        </Button>
+        <ShareMenu workspaceId={workspace.id} page={data} canEdit={editable} isCreator={me?.id === data.created_by} />
         <Button
           variant="ghost"
           size="icon-sm"
@@ -244,21 +341,31 @@ export function PageView({ pageId, addons }: { pageId: string; addons?: EditorAd
       )}
 
       <article className="mx-auto w-full max-w-3xl px-6 pb-10 md:px-12">
-        <div className={cn("group/head", data.cover ? "-mt-10" : "pt-16")}>
+        <div className={cn("group/head", data.cover ? "-mt-8" : "pt-16")}>
           {data.icon &&
             (editable ? (
               <Popover>
                 <PopoverTrigger asChild>
-                  <button type="button" className="hover:bg-muted relative -ml-1 rounded-lg p-1 text-6xl leading-none" aria-label="Change icon">
-                    {data.icon}
+                  <button
+                    type="button"
+                    className={cn(ICON_TILE, "hover:bg-muted focus-visible:ring-ring/50 transition-colors outline-none focus-visible:ring-2")}
+                    aria-label="Change icon"
+                  >
+                    <PageIcon icon={data.icon} className="size-7" />
                   </button>
                 </PopoverTrigger>
                 <PopoverContent align="start" className="w-auto">
-                  <EmojiPicker onPick={(icon) => update.mutate({ icon })} onRemove={() => update.mutate({ icon: null })} />
+                  <IconPicker
+                    value={data.icon}
+                    onPick={(icon) => update.mutate({ icon })}
+                    onRemove={() => update.mutate({ icon: null })}
+                  />
                 </PopoverContent>
               </Popover>
             ) : (
-              <span className="text-6xl leading-none">{data.icon}</span>
+              <span className={ICON_TILE}>
+                <PageIcon icon={data.icon} className="size-7" />
+              </span>
             ))}
           {editable && (
             <div className="no-print text-muted-foreground mt-2 flex h-7 gap-1 opacity-0 transition-opacity group-hover/head:opacity-100 focus-within:opacity-100">
@@ -266,11 +373,11 @@ export function PageView({ pageId, addons }: { pageId: string; addons?: EditorAd
                 <Popover>
                   <PopoverTrigger asChild>
                     <Button variant="ghost" size="sm" className="h-7 text-xs">
-                      <SmilePlus className="size-3.5" /> Add icon
+                      <Shapes className="size-3.5" /> Add icon
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent align="start" className="w-auto">
-                    <EmojiPicker onPick={(icon) => update.mutate({ icon })} />
+                    <IconPicker onPick={(icon) => update.mutate({ icon })} />
                   </PopoverContent>
                 </Popover>
               )}
@@ -303,18 +410,38 @@ export function PageView({ pageId, addons }: { pageId: string; addons?: EditorAd
           />
         </div>
 
+        {/* Resolved threads lose their highlight; the open thread stands out. */}
+        <style>{[
+          ...resolvedAnchors.map((a) => `.comment-mark[data-thread-id="${CSS.escape(a)}"]{background:none;border-bottom:none}`),
+          activeAnchor ? `.comment-mark[data-thread-id="${CSS.escape(activeAnchor)}"]{background:color-mix(in oklab,#f59e0b 40%,transparent)}` : "",
+        ].join("")}</style>
+
+        {live && !useLive && !waitingForLive && (
+          <div className="no-print text-muted-foreground mt-6 rounded-md border border-dashed px-3 py-2 text-xs">
+            {live.status === "denied"
+              ? "Live editing isn't available for this page, so it's shown read-only."
+              : "Can't reach the live editing server. Showing the last saved copy, read-only, while reconnecting…"}
+          </div>
+        )}
+
         <div className="mt-6">
-          <PageEditor
-            key={`${pageId}-${editorKey}`}
-            workspaceId={workspace.id}
-            pageId={pageId}
-            initialDoc={data.doc as PageDoc}
-            pages={pages.data ?? []}
-            editable={editable}
-            onSaveState={setSaveState}
-            onReady={setEditor}
-            slash={addons?.slash}
-          />
+          {waitingForLive ? (
+            <div className="bg-muted/40 h-40 animate-pulse rounded-lg" aria-label="Loading the page" />
+          ) : (
+            <PageEditor
+              key={`${pageId}-${editorKey}-${collab ? "live" : "saved"}`}
+              workspaceId={workspace.id}
+              pageId={pageId}
+              initialDoc={data.doc as PageDoc}
+              pages={pages.data ?? []}
+              editable={editorEditable}
+              onSaveState={setSaveState}
+              onReady={setEditor}
+              slash={addons?.slash}
+              collab={collab}
+              onCommentClick={openThreadByAnchor}
+            />
+          )}
         </div>
 
         {data.backlinks.length > 0 && (
@@ -338,7 +465,30 @@ export function PageView({ pageId, addons }: { pageId: string; addons?: EditorAd
         )}
       </article>
 
-      {editor && addons?.panel?.(editor)}
+      {editor && addons?.panel?.(editor, { onComment: editorEditable ? startComment : undefined })}
+
+      {commentsOpen && (
+        <CommentsPanel
+          workspaceId={workspace.id}
+          pageId={pageId}
+          userId={me?.id ?? ""}
+          isAdmin={atLeast(workspace.role, "admin")}
+          editor={editor}
+          canAnchor={editorEditable}
+          activeThread={activeThread}
+          onActiveThread={setActiveThread}
+          pending={pending}
+          onPendingDone={() => setPending(null)}
+          onClose={() => {
+            // An unposted comment leaves no highlight behind.
+            if (pending && editor) removeCommentMark(editor, pending.threadId);
+            setPending(null);
+            setCommentsOpen(false);
+            setActiveThread(null);
+            if (linkedThread) router.replace(`/w/${workspace.id}/pages/${pageId}`);
+          }}
+        />
+      )}
 
       <VersionHistory
         workspaceId={workspace.id}
@@ -346,8 +496,15 @@ export function PageView({ pageId, addons }: { pageId: string; addons?: EditorAd
         open={historyOpen}
         onOpenChange={setHistoryOpen}
         canRestore={editable}
-        onRestored={() => {
-          setEditorKey((k) => k + 1);
+        current={() => ({ title, doc: (editor?.getJSON() ?? data.doc) as PageDoc })}
+        onRestored={(restored, restoredTitle) => {
+          setTitle(restoredTitle);
+          if (collab && editor) {
+            // Everyone editing sees the restored version; the collaboration server saves it.
+            editor.commands.setContent(restored);
+          } else {
+            setEditorKey((k) => k + 1);
+          }
           toast.success("Version restored");
         }}
       />

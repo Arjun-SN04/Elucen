@@ -1,23 +1,14 @@
 "use client";
 
-import { mergeAttributes, Node } from "@tiptap/core";
-import Image from "@tiptap/extension-image";
+import { CalloutNode, PageImageNode } from "@elucen/editor-schema";
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
-import {
-  BookOpen,
-  CalendarDays,
-  CircleCheck,
-  CircleHelp,
-  ImageOff,
-  Info,
-  Lightbulb,
-  Pin,
-  TriangleAlert,
-  type LucideIcon,
-} from "lucide-react";
+import { ImageOff } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { pageAssetUrl } from "@/hooks/use-pages";
+import { CALLOUT_ICONS, CALLOUT_ORDER, calloutKey } from "@/lib/callout-icons";
+
+export { CALLOUT_ICONS, calloutKey };
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -25,26 +16,6 @@ declare module "@tiptap/core" {
       setCallout: () => ReturnType;
     };
   }
-}
-
-/** Callout icons, cycled by clicking. The attribute keeps its old name ("emoji") so existing
- * documents still load; older emoji values map to the closest icon. */
-export const CALLOUT_ICONS: Record<string, LucideIcon> = {
-  idea: Lightbulb,
-  info: Info,
-  warning: TriangleAlert,
-  success: CircleCheck,
-  pin: Pin,
-  question: CircleHelp,
-  calendar: CalendarDays,
-  book: BookOpen,
-};
-const CALLOUT_ORDER = Object.keys(CALLOUT_ICONS);
-const LEGACY: Record<string, string> = { "💡": "idea", "📌": "pin", "⚠️": "warning", "✅": "success", "❗": "warning", "📝": "info", "📅": "calendar", "❓": "question", "📚": "book" };
-
-export function calloutKey(value: unknown): string {
-  const v = String(value ?? "idea");
-  return CALLOUT_ICONS[v] ? v : (LEGACY[v] ?? "idea");
 }
 
 function CalloutView({ node, updateAttributes, editor }: NodeViewProps) {
@@ -67,21 +38,8 @@ function CalloutView({ node, updateAttributes, editor }: NodeViewProps) {
   );
 }
 
-/** A highlighted box with an emoji (click it to cycle). */
-export const Callout = Node.create({
-  name: "callout",
-  group: "block",
-  content: "block+",
-  defining: true,
-  addAttributes() {
-    return { emoji: { default: "idea" } };
-  },
-  parseHTML() {
-    return [{ tag: "div[data-callout]" }];
-  },
-  renderHTML({ HTMLAttributes }) {
-    return ["div", mergeAttributes(HTMLAttributes, { "data-callout": "" }), 0];
-  },
+/** A highlighted box with an icon (click it to cycle). */
+export const Callout = CalloutNode.extend({
   addNodeView() {
     return ReactNodeViewRenderer(CalloutView);
   },
@@ -134,12 +92,9 @@ function ImageView({ node, selected, extension }: NodeViewProps) {
 
 /** Images stored in the workspace's bucket: the document keeps the storage key, and the
  * view fetches a short-lived URL to show it. */
-export const PageImage = Image.extend<{ workspaceId: string }>({
+export const PageImage = PageImageNode.extend<{ workspaceId: string }>({
   addOptions() {
     return { ...this.parent?.(), workspaceId: "" };
-  },
-  addAttributes() {
-    return { ...this.parent?.(), assetKey: { default: null } };
   },
   addNodeView() {
     return ReactNodeViewRenderer(ImageView);

@@ -44,7 +44,7 @@ async def write(
 ) -> AsyncIterable[ServerSentEvent]:
     """Rewrite selected text (improve, shorten, translate, ...) or continue writing. Streams
     `token`* then `done` with the full text."""
-    await pages_svc.get_page(session, ctx.workspace.id, page_id)
+    await pages_svc.get_page(session, ctx.workspace.id, page_id, viewer_id=ctx.user.id)
     await session.close()
     await enforce(limiter, f"chat:{ctx.user.id}", limit=settings.chat_rate_limit_per_minute)
     async for event in _sse(
@@ -76,7 +76,7 @@ async def draft(
 ) -> AsyncIterable[ServerSentEvent]:
     """Draft a section from the workspace's sources with citations. Streams `retrieval`,
     `token`*, `citations` and `done`."""
-    await pages_svc.get_page(session, ctx.workspace.id, page_id)
+    await pages_svc.get_page(session, ctx.workspace.id, page_id, viewer_id=ctx.user.id)
     await session.close()
     await enforce(limiter, f"chat:{ctx.user.id}", limit=settings.chat_rate_limit_per_minute)
     params = RetrievalParams(
@@ -111,7 +111,7 @@ async def ask(
     settings: SettingsDep,
 ) -> AsyncIterable[ServerSentEvent]:
     """Answer a question about this page. Streams `token`* then `done`."""
-    page = await pages_svc.get_page(session, ctx.workspace.id, page_id, archived=True)
+    page = await pages_svc.get_page(session, ctx.workspace.id, page_id, viewer_id=ctx.user.id, archived=True)
     title = page.title
     await session.close()
     await enforce(limiter, f"chat:{ctx.user.id}", limit=settings.chat_rate_limit_per_minute)

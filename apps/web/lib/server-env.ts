@@ -78,6 +78,10 @@ export function nodePostgresUrl(raw: string): string {
   if (ssl && !url.searchParams.has("sslmode")) {
     url.searchParams.set("sslmode", ssl === "true" || ssl === "1" ? "require" : ssl);
   }
+  // node-postgres already treats prefer/require/verify-ca as verify-full, and warns on every start
+  // that this will change. Ask for verify-full explicitly: same behaviour, no warning.
+  const mode = url.searchParams.get("sslmode");
+  if (mode === "prefer" || mode === "require" || mode === "verify-ca") url.searchParams.set("sslmode", "verify-full");
   for (const key of ["ssl", "prepared_statement_cache_size", "channel_binding"]) url.searchParams.delete(key);
   return url.toString();
 }

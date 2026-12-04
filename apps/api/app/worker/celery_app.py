@@ -24,7 +24,9 @@ def broker_options(redis_url: str) -> dict[str, Any]:
     return options
 
 
-celery_app = Celery("elucen", broker=settings.redis_url, include=["app.worker.tasks.ingest"])
+celery_app = Celery(
+    "elucen", broker=settings.redis_url, include=["app.worker.tasks.ingest", "app.worker.tasks.email"]
+)
 celery_app.conf.update(
     task_serializer="json",
     accept_content=["json"],

@@ -22,7 +22,11 @@ EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
 
 FROM base AS prod
-RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-install-project
+# INSTALL_DOCLING=true adds layout-aware PDF parsing (about 2 GB more). Then set PDF_PARSER=docling.
+ARG INSTALL_DOCLING=false
+RUN --mount=type=cache,target=/root/.cache/uv \
+    if [ "$INSTALL_DOCLING" = "true" ]; then extra="--extra docling"; else extra=""; fi && \
+    uv sync --frozen --no-dev --no-install-project $extra
 COPY apps/api/app ./app
 COPY apps/api/migrations ./migrations
 COPY apps/api/alembic.ini ./

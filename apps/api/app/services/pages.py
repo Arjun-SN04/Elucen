@@ -4,6 +4,7 @@ Each page with content gets a hidden `Source` of type `page` so chat can retriev
 saving re-queues that source for indexing (ingestion skips re-embedding when nothing changed).
 """
 
+import secrets
 import uuid
 from dataclasses import dataclass
 from datetime import timedelta
@@ -12,7 +13,7 @@ from typing import Any
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import AppError, NotFound
+from app.core.errors import AppError, Forbidden, NotFound
 from app.db.base import utcnow
 from app.db.models import (
     Chunk,
@@ -26,6 +27,14 @@ from app.db.models import (
     SourceType,
 )
 from app.services.ordering import key_between
+from app.services.page_access import (
+    PRIVATE,
+    PUBLIC,
+    VISIBILITIES,
+    hidden_page_ids,
+    is_visible,
+    without_hidden,
+)
 from app.services.page_text import linked_page_ids, plain_text
 
 # A new automatic version is kept when the last one is older than this.
@@ -46,21 +55,29 @@ class PageDetail:
 # ---------------------------------------------------------------------------- tree
 
 
-async def list_pages(session: AsyncSession, workspace_id: uuid.UUID) -> list[Page]:
-    """Every page that isn't in the trash, in sibling order (the client builds the tree)."""
+async def list_pages(session: AsyncSession, workspace_id: uuid.UUID, viewer_id: str) -> list[Page]:
+    """Every page the viewer can see outside the trash, in sibling order (the client builds the tree)."""
     rows = await session.scalars(
         select(Page)
         .where(Page.workspace_id == workspace_id, Page.archived_at.is_(None))
         .order_by(Page.parent_id.nulls_first(), Page.position, Page.id)
     )
-    return list(rows.all())
+    return without_hidden(rows.all(), await hidden_page_ids(session, workspace_id, viewer_id))
 
 
 async def get_page(
-    session: AsyncSession, workspace_id: uuid.UUID, page_id: uuid.UUID, *, archived: bool = False
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    page_id: uuid.UUID,
+    *,
+    viewer_id: str,
+    archived: bool = False,
 ) -> Page:
+    """A page the viewer can see. Other members' private pages are "not found", like missing ones."""
     page = await session.scalar(select(Page).where(Page.id == page_id, Page.workspace_id == workspace_id))
     if page is None or (page.archived_at is not None and not archived):
+        raise NotFound("Page not found.")
+    if not await is_visible(session, page, viewer_id):
         raise NotFound("Page not found.")
     return page
 
@@ -88,7 +105,7 @@ async def create_page(
     doc: dict[str, Any] | None,
 ) -> Page:
     if parent_id is not None:
-        await get_page(session, workspace_id, parent_id)
+        await get_page(session, workspace_id, parent_id, viewer_id=user_id)
     position = key_between(await _last_sibling_position(session, workspace_id, parent_id), None)
     page = Page(
         workspace_id=workspace_id,
@@ -140,6 +157,7 @@ async def move_page(
     session: AsyncSession,
     page: Page,
     *,
+    viewer_id: str,
     parent_id: uuid.UUID | None,
     before_id: uuid.UUID | None,
     after_id: uuid.UUID | None,
@@ -149,12 +167,12 @@ async def move_page(
     if parent_id is not None:
         if parent_id in await _descendant_ids(session, page.id):
             raise AppError("A page can't be moved inside itself.", code="invalid_move")
-        await get_page(session, page.workspace_id, parent_id)
+        await get_page(session, page.workspace_id, parent_id, viewer_id=viewer_id)
 
     async def sibling_position(sibling_id: uuid.UUID | None) -> str | None:
         if sibling_id is None:
             return None
-        sibling = await get_page(session, page.workspace_id, sibling_id)
+        sibling = await get_page(session, page.workspace_id, sibling_id, viewer_id=viewer_id)
         if sibling.parent_id != parent_id or sibling.id == page.id:
             raise AppError("Neighbouring pages must share the new parent.", code="invalid_move")
         return sibling.position
@@ -189,8 +207,9 @@ async def ancestors(session: AsyncSession, page: Page) -> list[Page]:
 # ---------------------------------------------------------------------------- content
 
 
-async def get_detail(session: AsyncSession, page: Page) -> PageDetail:
+async def get_detail(session: AsyncSession, page: Page, viewer_id: str) -> PageDetail:
     content = await session.get(PageContent, page.id)
+    hidden = await hidden_page_ids(session, page.workspace_id, viewer_id)
     backlinks = (
         await session.scalars(
             select(Page)
@@ -203,7 +222,7 @@ async def get_detail(session: AsyncSession, page: Page) -> PageDetail:
         page=page,
         doc=content.doc_json if content and content.doc_json else EMPTY_DOC,
         ancestors=await ancestors(session, page),
-        backlinks=list(backlinks),
+        backlinks=without_hidden(backlinks, hidden),
         content_updated_at=content.updated_at if content else page.updated_at,
     )
 
@@ -224,9 +243,20 @@ async def _snapshot(
     return version
 
 
-async def save_content(session: AsyncSession, page: Page, user_id: str, doc: dict[str, Any]) -> PageContent:
+async def save_content(
+    session: AsyncSession,
+    page: Page,
+    user_id: str,
+    doc: dict[str, Any],
+    *,
+    yjs_state: bytes | None = None,
+) -> PageContent:
     """Replace the page body. Keeps an automatic version every few minutes of editing and
-    updates backlinks."""
+    updates backlinks.
+
+    `yjs_state` is the collaborative document matching `doc`, from the collab server. A save
+    without it (the REST endpoint, version restores) drops the stored collaborative state, so
+    the collab server starts again from `doc`."""
     if doc.get("type") != "doc":
         raise AppError("That isn't a page document.", code="invalid_document")
     content = await session.get(PageContent, page.id, with_for_update=True)
@@ -245,6 +275,7 @@ async def save_content(session: AsyncSession, page: Page, user_id: str, doc: dic
         # Keep the state before this burst of edits.
         await _snapshot(session, page, content.doc_json, user_id, "auto")
     content.doc_json = doc
+    content.yjs_state = yjs_state
     content.plain_text = plain_text(doc)
     content.updated_by = user_id
     content.updated_at = utcnow()
@@ -323,14 +354,14 @@ async def archive_page(session: AsyncSession, page: Page) -> list[uuid.UUID]:
     return ids
 
 
-async def list_trash(session: AsyncSession, workspace_id: uuid.UUID) -> list[Page]:
+async def list_trash(session: AsyncSession, workspace_id: uuid.UUID, viewer_id: str) -> list[Page]:
     """Pages deleted directly (not those that went with a deleted parent), newest first."""
     rows = await session.scalars(
         select(Page)
         .where(Page.workspace_id == workspace_id, Page.archived_at.is_not(None))
         .order_by(Page.archived_at.desc())
     )
-    pages = list(rows.all())
+    pages = without_hidden(rows.all(), await hidden_page_ids(session, workspace_id, viewer_id))
     by_id = {p.id: p for p in pages}
     return [p for p in pages if p.parent_id not in by_id or by_id[p.parent_id].archived_at != p.archived_at]
 
@@ -365,19 +396,59 @@ async def delete_forever(session: AsyncSession, page: Page) -> None:
     await session.flush()
 
 
+# ---------------------------------------------------------------------------- sharing
+
+
+async def set_visibility(session: AsyncSession, page: Page, user_id: str, visibility: str) -> Page:
+    """private: only the creator; workspace: every member; public: members plus anyone with the
+    link (read-only). Only the creator can make a page private. Leaving public ends the link."""
+    if visibility not in VISIBILITIES:
+        raise AppError("Unknown visibility.", code="invalid_visibility")
+    if visibility == PRIVATE and page.created_by != user_id:
+        raise Forbidden("Only the person who created this page can make it private.", code="not_page_creator")
+    page.visibility = visibility
+    if visibility == PUBLIC:
+        page.share_token = page.share_token or secrets.token_urlsafe(24)
+    else:
+        page.share_token = None
+    await session.flush()
+    return page
+
+
+async def rotate_share_link(session: AsyncSession, page: Page) -> Page:
+    """A new public link; the old one stops working."""
+    if page.visibility != PUBLIC:
+        raise AppError("The page isn't shared publicly.", code="not_public")
+    page.share_token = secrets.token_urlsafe(24)
+    await session.flush()
+    return page
+
+
+async def get_public_page(session: AsyncSession, token: str) -> tuple[Page, dict[str, Any]]:
+    """A page shared by link, with its document. Anything else is "not found"."""
+    page = await session.scalar(
+        select(Page).where(Page.share_token == token, Page.visibility == PUBLIC, Page.archived_at.is_(None))
+    )
+    if page is None or not token:
+        raise NotFound("This link doesn't work any more. Ask the owner for a new one.")
+    content = await session.get(PageContent, page.id)
+    return page, (content.doc_json if content and content.doc_json else EMPTY_DOC)
+
+
 # ---------------------------------------------------------------------------- favorites
 
 
 async def list_favorites(session: AsyncSession, workspace_id: uuid.UUID, user_id: str) -> list[Favorite]:
-    return list(
-        (
-            await session.scalars(
-                select(Favorite)
-                .where(Favorite.workspace_id == workspace_id, Favorite.user_id == user_id)
-                .order_by(Favorite.created_at)
-            )
-        ).all()
-    )
+    favorites = (
+        await session.scalars(
+            select(Favorite)
+            .where(Favorite.workspace_id == workspace_id, Favorite.user_id == user_id)
+            .order_by(Favorite.created_at)
+        )
+    ).all()
+    # A favourite page that has since been made private by someone else is left out.
+    hidden = await hidden_page_ids(session, workspace_id, user_id)
+    return [f for f in favorites if not (f.target_type == "page" and f.target_id in hidden)]
 
 
 async def set_favorite(
@@ -389,11 +460,14 @@ async def set_favorite(
     on: bool,
 ) -> None:
     if on:
-        model = Page if target_type == "page" else Source
-        exists = await session.scalar(
-            select(model.id).where(model.id == target_id, model.workspace_id == workspace_id)
-        )
-        if exists is None:
+        if target_type == "page":
+            await get_page(session, workspace_id, target_id, viewer_id=user_id, archived=True)
+        elif (
+            await session.scalar(
+                select(Source.id).where(Source.id == target_id, Source.workspace_id == workspace_id)
+            )
+            is None
+        ):
             raise NotFound("Not found.")
         if await session.get(Favorite, (workspace_id, user_id, target_type, target_id)) is None:
             session.add(

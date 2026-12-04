@@ -367,6 +367,7 @@ async def answer_stream(
                 items, embed_tokens = await retrieve(
                     session,
                     workspace_id=request.workspace_id,
+                    viewer_id=request.user_id,
                     query=query,
                     embedder=ai.embedder,
                     reranker=ai.reranker,

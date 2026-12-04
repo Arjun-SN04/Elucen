@@ -12,8 +12,6 @@ export interface SuggestionItem {
   title: string;
   description?: string;
   icon?: LucideIcon;
-  /** An emoji or short text shown instead of an icon (page icons). */
-  emoji?: string | null;
   group?: string;
 }
 
@@ -91,7 +89,7 @@ export const SuggestionList = forwardRef<SuggestionListHandle, ListProps>(functi
                 )}
               >
                 <span className="bg-background grid size-8 shrink-0 place-items-center rounded-md border text-base">
-                  {item.emoji ? item.emoji : Icon ? <Icon className="size-4" strokeWidth={1.75} /> : null}
+                  {Icon ? <Icon className="size-4" strokeWidth={1.75} /> : null}
                 </span>
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{item.title}</span>

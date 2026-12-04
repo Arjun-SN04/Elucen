@@ -4,7 +4,7 @@ Elucen runs on one small VM, and its data lives in managed cloud services:
 
 | Part | Runs on | Suggested service (free tier) |
 | --- | --- | --- |
-| Web, API, worker, HTTPS (Caddy) | Your VM, in Docker | Hetzner, DigitalOcean, Lightsail… (2 GB RAM) |
+| Web, API, worker, live editing (collab), HTTPS (Caddy) | Your VM, in Docker | Hetzner, DigitalOcean, Lightsail… (2 GB RAM) |
 | Postgres with pgvector | Cloud | [Neon](https://neon.tech): 0.5 GB |
 | Redis (job queue, progress events, rate limits) | Cloud | [Redis Cloud](https://redis.io/cloud): 30 MB, or [Upstash](https://upstash.com) |
 | Uploaded files | Cloud | [Cloudflare R2](https://developers.cloudflare.com/r2/): 10 GB |
@@ -116,9 +116,24 @@ https://aistudio.google.com/apikey. `COHERE_API_KEY` (reranking) is optional.
    AUTH_JWT_AUDIENCE=https://elucen.example.com
    ```
 3. Generate the sign-in secret on the VM: `openssl rand -base64 32` → `BETTER_AUTH_SECRET=`.
+4. Generate the live-editing secret: `openssl rand -base64 36` → `COLLAB_SECRET=`. The collab
+   server uses it to call the API's internal endpoints. Caddy serves it at `wss://<domain>/collab`.
 
 Optional Google/GitHub sign-in: create OAuth apps with the callback URLs
 `https://<domain>/api/auth/callback/google` and `/api/auth/callback/github`.
+
+Optional **Google Drive import**: in the same Google Cloud project, enable the *Google Drive API*
+and the *Google Picker API*. Add `https://<domain>` to the OAuth client's *Authorized JavaScript
+origins*. Create an API key restricted to those two APIs and to your domain. Then set
+`NEXT_PUBLIC_GOOGLE_CLIENT_ID` (the OAuth client ID), `NEXT_PUBLIC_GOOGLE_API_KEY` and
+`NEXT_PUBLIC_GOOGLE_APP_ID` (the project number). They're built into the web image, so rebuild
+after changing them. The app asks only for the `drive.file` scope, which reads just the files a
+user picks, and it doesn't store Google tokens.
+
+Optional **Docling** for complex PDFs (multi-column layouts, tables, scans): build with
+`INSTALL_DOCLING=true docker compose ... build api worker` and set `PDF_PARSER=docling`. It adds
+about 2 GB to the image and needs a VM with **4 GB RAM** or more. Without it, PDFs use PyMuPDF,
+and scanned pages are read by the Gemini OCR model.
 
 ## 7. The VM
 
@@ -135,7 +150,7 @@ The first build takes a few minutes. On start:
 
 - `migrate` applies the database migrations, then exits.
 - `web-migrate` creates Better Auth's tables, then exits.
-- `api`, `worker` and `web` start.
+- `api`, `worker`, `web` and `collab` start.
 - Caddy gets a TLS certificate for `DOMAIN`.
 
 Check it:
@@ -150,7 +165,7 @@ Then sign up at `https://elucen.example.com`.
 ### Memory
 
 Measured with the production images (idle, after a few requests): API about 390 MB, worker
-about 385 MB, web about 55 MB, plus Caddy. That's under 1 GB in total. The defaults suit a 2 GB VM: one API process (`API_WORKERS=1`), one worker process
+about 385 MB, web about 55 MB, plus Caddy and the collab server (not yet measured). That's under 1 GB in total. The defaults suit a 2 GB VM: one API process (`API_WORKERS=1`), one worker process
 (`WORKER_CONCURRENCY=1`) and a 384 MB heap cap for the web server (`WEB_MAX_HEAP_MB`). On a
 bigger VM, raise them in `prod.env`, for example `API_WORKERS=2` and `WORKER_CONCURRENCY=2`.
 Building the images uses more memory than running them. If a build fails on a 2 GB VM, add swap

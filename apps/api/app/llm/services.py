@@ -6,6 +6,7 @@ from app.core.config import Settings
 from app.llm.client import ChatModel, FakeChat, LiteLLMChat
 from app.llm.models import configured_chat_models, provider_keys
 from app.rag.embedding import Embedder, FakeEmbedder, LiteLLMEmbedder
+from app.rag.parsing.docling_pdf import PdfConverter, load_docling
 from app.rag.parsing.media import (
     FakePageReader,
     FakeTranscriber,
@@ -71,13 +72,18 @@ def _web_search(settings: Settings) -> WebSearch | None:
 class MediaServices:
     transcriber: Transcriber | None
     page_reader: PageReader | None
+    pdf_converter: PdfConverter | None = None
 
 
 def build_media_services(settings: Settings) -> MediaServices:
     """Speech-to-text (Groq Whisper) and scanned-page OCR (Gemini), when keys are configured."""
+    pdf_converter = load_docling() if settings.pdf_parser == "docling" else None
     if settings.llm_fake:
-        return MediaServices(transcriber=FakeTranscriber(), page_reader=FakePageReader())
+        return MediaServices(
+            transcriber=FakeTranscriber(), page_reader=FakePageReader(), pdf_converter=pdf_converter
+        )
     return MediaServices(
+        pdf_converter=pdf_converter,
         transcriber=GroqWhisper(settings.groq_api_key) if settings.groq_api_key else None,
         page_reader=GeminiPageReader(settings.ocr_model, settings.gemini_api_key)
         if settings.gemini_api_key

@@ -20,6 +20,14 @@ export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   trustedOrigins: [env.WEB_ORIGIN ?? env.BETTER_AUTH_URL],
   database: new Pool({ connectionString: nodePostgresUrl(env.DATABASE_URL) }),
+  session: {
+    // Stay signed in for 30 days; any visit after a day pushes the expiry out again.
+    expiresIn: 60 * 60 * 24 * 30,
+    updateAge: 60 * 60 * 24,
+    // The session is also kept in a signed JWT cookie for 5 minutes, so most page loads
+    // read it from the cookie instead of querying Postgres (which can be slow on Neon).
+    cookieCache: { enabled: true, strategy: "jwt", maxAge: 5 * 60 },
+  },
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: env.REQUIRE_EMAIL_VERIFICATION,

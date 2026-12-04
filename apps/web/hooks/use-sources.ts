@@ -212,6 +212,22 @@ export function useAddLink(workspaceId: string) {
   });
 }
 
+export function useImportFromDrive(workspaceId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { accessToken: string; fileIds: string[] }) =>
+      unwrap(
+        await api.POST("/v1/workspaces/{workspace_id}/sources/google-drive", {
+          params: { path: { workspace_id: workspaceId } },
+          body: { access_token: body.accessToken, file_ids: body.fileIds },
+        }),
+      ),
+    onSuccess: (result) => {
+      for (const source of [...result.sources].reverse()) prependSource(qc, workspaceId, source);
+    },
+  });
+}
+
 export function useRetrySource(workspaceId: string) {
   const qc = useQueryClient();
   return useMutation({

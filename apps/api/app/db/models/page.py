@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ForeignKey, Index, String, Text, func
+from sqlalchemy import ForeignKey, Index, LargeBinary, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -27,6 +27,11 @@ class Page(UUIDPrimaryKey, Timestamps, Base):
     updated_by: Mapped[str | None] = mapped_column(Text)
     # In the trash when set. Archived pages hide their descendants too.
     archived_at: Mapped[datetime | None]
+    # private (only the creator) | workspace (every member) | public (members, plus anyone
+    # with the share link, read-only). A private page hides its sub-pages from others too.
+    visibility: Mapped[str] = mapped_column(String(20), default="workspace", server_default="workspace")
+    # The secret in the public link; set while the page is public.
+    share_token: Mapped[str | None] = mapped_column(String(64), unique=True)
 
     __table_args__ = (Index("ix_pages_workspace_parent_position", "workspace_id", "parent_id", "position"),)
 
@@ -41,6 +46,9 @@ class PageContent(Base):
     plain_text: Mapped[str] = mapped_column(Text, default="", server_default="")
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, server_default=func.now(), onupdate=utcnow)
     updated_by: Mapped[str | None] = mapped_column(Text)
+    # The collaborative (Yjs) document, saved by the collab server. doc_json is kept in step
+    # with it, for search, indexing, versions and public pages.
+    yjs_state: Mapped[bytes | None] = mapped_column(LargeBinary)
 
 
 class PageVersion(UUIDPrimaryKey, Base):

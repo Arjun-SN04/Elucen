@@ -10,6 +10,7 @@ import { AppSidebar } from "@/components/layout/app-sidebar";
 import { useAppShortcuts } from "@/components/search/shortcuts";
 import { FullPageError, FullPageLoader } from "@/components/layout/full-page-state";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { NotificationsBell } from "@/components/notifications/notifications-bell";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -120,6 +121,7 @@ function TopBar({ workspaceId, name }: { workspaceId: string; name: string }) {
       <WorkspaceBreadcrumb workspaceId={workspaceId} name={name} />
       <div className="ml-auto flex items-center gap-2">
         {searchButton}
+        <NotificationsBell workspaceId={workspaceId} />
         <ThemeToggle />
       </div>
       {dialogs}

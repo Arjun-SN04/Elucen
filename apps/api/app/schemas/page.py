@@ -21,6 +21,7 @@ class PageOut(ApiModel):
     icon: str | None
     cover: str | None
     position: str
+    visibility: Literal["private", "workspace", "public"]
     created_by: str
     created_at: datetime
     updated_at: datetime
@@ -42,6 +43,8 @@ class PageRef(ApiModel):
 
 
 class PageDetailOut(PageOut):
+    # The secret in the public link, while the page is public.
+    share_token: str | None
     doc: dict[str, Any]
     content_updated_at: datetime
     ancestors: list[PageRef]
@@ -60,6 +63,33 @@ class PageUpdate(ApiModel):
     title: PageTitle | None = None
     icon: Icon | None = None
     cover: Cover | None = None
+
+
+class PageSharingIn(ApiModel):
+    visibility: Literal["private", "workspace", "public"]
+
+
+class PageSharingOut(ApiModel):
+    visibility: Literal["private", "workspace", "public"]
+    share_token: str | None
+
+    @classmethod
+    def build(cls, page: Page) -> "PageSharingOut":
+        return cls.model_validate(page)
+
+
+class PublicPageOut(ApiModel):
+    """A page as anyone with its public link sees it (read-only)."""
+
+    title: str
+    icon: str | None
+    # "gradient:<name>", or null; an uploaded cover comes as cover_url instead.
+    cover: str | None
+    cover_url: str | None
+    # Images carry a short-lived `src`.
+    doc: dict[str, Any]
+    updated_at: datetime
+    workspace_name: str
 
 
 class PageContentIn(ApiModel):

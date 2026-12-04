@@ -9,6 +9,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Chunk, Conversation, Page, PageContent, Source, SourceType
+from app.services.page_access import hidden_page_ids
 
 SNIPPET_CHARS = 160
 
@@ -50,6 +51,7 @@ async def search(
     if not q:
         return results
     like = _like(q)
+    hidden = await hidden_page_ids(session, workspace_id, user_id)
 
     rows = await session.execute(
         select(Page.id, Page.title, Page.icon, PageContent.plain_text)
@@ -57,6 +59,7 @@ async def search(
         .where(
             Page.workspace_id == workspace_id,
             Page.archived_at.is_(None),
+            *([Page.id.not_in(hidden)] if hidden else []),
             or_(Page.title.ilike(like, escape="\\"), PageContent.plain_text.ilike(like, escape="\\")),
         )
         # Title matches first, then most recently edited.

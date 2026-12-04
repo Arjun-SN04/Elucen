@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models import Chunk, Source, SourceStatus, SourceType
 from app.rag.embedding import Embedder
 from app.rag.rerank import Reranker
+from app.services.page_access import hidden_page_source_ids
 
 RRF_K = 60
 
@@ -88,7 +89,10 @@ def reciprocal_rank_fusion(
 
 
 def _scoped(
-    stmt: Select[Any], workspace_id: uuid.UUID, source_ids: Sequence[uuid.UUID] | None
+    stmt: Select[Any],
+    workspace_id: uuid.UUID,
+    source_ids: Sequence[uuid.UUID] | None,
+    exclude_source_ids: Sequence[uuid.UUID] = (),
 ) -> Select[Any]:
     stmt = stmt.join(Source, Source.id == Chunk.source_id).where(
         Chunk.workspace_id == workspace_id,
@@ -98,6 +102,8 @@ def _scoped(
     )
     if source_ids is not None:
         stmt = stmt.where(Chunk.source_id.in_(list(source_ids)))
+    if exclude_source_ids:
+        stmt = stmt.where(Chunk.source_id.not_in(list(exclude_source_ids)))
     return stmt
 
 
@@ -107,13 +113,18 @@ async def vector_search(
     query_vector: list[float],
     *,
     source_ids: Sequence[uuid.UUID] | None = None,
+    exclude_source_ids: Sequence[uuid.UUID] = (),
     limit: int = 40,
 ) -> list[uuid.UUID]:
     # With a workspace filter, a plain HNSW scan can return fewer than `limit` rows; iterative
     # scans (pgvector >= 0.8) keep searching until enough rows pass the filter.
     await session.execute(text("SET LOCAL hnsw.iterative_scan = 'relaxed_order'"))
     distance = Chunk.embedding.cosine_distance(query_vector)
-    stmt = _scoped(select(Chunk.id), workspace_id, source_ids).order_by(distance).limit(limit)
+    stmt = (
+        _scoped(select(Chunk.id), workspace_id, source_ids, exclude_source_ids)
+        .order_by(distance)
+        .limit(limit)
+    )
     return list((await session.scalars(stmt)).all())
 
 
@@ -140,6 +151,7 @@ async def keyword_search(
     question: str,
     *,
     source_ids: Sequence[uuid.UUID] | None = None,
+    exclude_source_ids: Sequence[uuid.UUID] = (),
     limit: int = 40,
 ) -> list[uuid.UUID]:
     query_text = keyword_query(question)
@@ -148,7 +160,7 @@ async def keyword_search(
     tsquery = func.websearch_to_tsquery("english", query_text)
     rank = func.ts_rank_cd(Chunk.tsv, tsquery)
     stmt = (
-        _scoped(select(Chunk.id), workspace_id, source_ids)
+        _scoped(select(Chunk.id), workspace_id, source_ids, exclude_source_ids)
         .where(Chunk.tsv.op("@@")(tsquery))
         .order_by(rank.desc(), Chunk.id)
         .limit(limit)
@@ -274,21 +286,35 @@ async def retrieve(
     session: AsyncSession,
     *,
     workspace_id: uuid.UUID,
+    viewer_id: str,
     query: str,
     embedder: Embedder,
     reranker: Reranker,
     source_ids: Sequence[uuid.UUID] | None = None,
     params: RetrievalParams = RetrievalParams(),
 ) -> tuple[list[ContextItem], int]:
-    """Run the full retrieval pipeline. Returns the context items and the embedding tokens used."""
+    """Run the full retrieval pipeline. Returns the context items and the embedding tokens used.
+
+    Passages from pages the viewer can't see (other members' private pages) are left out."""
     if source_ids is not None and not source_ids:
         return [], 0
+    hidden = await hidden_page_source_ids(session, workspace_id, viewer_id)
     embedded = await embedder.embed([query])
     vector_ids = await vector_search(
-        session, workspace_id, embedded.vectors[0], source_ids=source_ids, limit=params.candidates
+        session,
+        workspace_id,
+        embedded.vectors[0],
+        source_ids=source_ids,
+        exclude_source_ids=hidden,
+        limit=params.candidates,
     )
     keyword_ids = await keyword_search(
-        session, workspace_id, query, source_ids=source_ids, limit=params.candidates
+        session,
+        workspace_id,
+        query,
+        source_ids=source_ids,
+        exclude_source_ids=hidden,
+        limit=params.candidates,
     )
     fused = reciprocal_rank_fusion([vector_ids, keyword_ids])
     loaded = await load_chunks(session, workspace_id, [chunk_id for chunk_id, _ in fused])

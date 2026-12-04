@@ -17,8 +17,10 @@ const NAV = [
   { href: "#faq", label: "FAQ" },
 ];
 
-export function SiteHeader() {
+/** `signedIn` comes from the server, so the right buttons show before the client session loads. */
+export function SiteHeader({ signedIn: signedInOnServer = false }: { signedIn?: boolean }) {
   const { data: session, isPending } = useSession();
+  const signedIn = isPending ? signedInOnServer : Boolean(session);
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -48,7 +50,7 @@ export function SiteHeader() {
         </div>
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          {isPending ? null : session ? (
+          {signedIn ? (
             <Button asChild size="sm">
               <Link href="/app">
                 Open Elucen <ArrowRight className="size-4" aria-hidden />

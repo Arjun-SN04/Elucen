@@ -121,15 +121,40 @@ services:
       DATABASE_URL: postgresql://elucen:elucen@postgres:5432/elucen
       # Browser-facing API URL (the browser runs on the host).
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+      NEXT_PUBLIC_COLLAB_URL: ${NEXT_PUBLIC_COLLAB_URL:-ws://localhost:1234}
+      NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
+      NEXT_PUBLIC_GOOGLE_API_KEY: ${NEXT_PUBLIC_GOOGLE_API_KEY:-}
+      NEXT_PUBLIC_GOOGLE_APP_ID: ${NEXT_PUBLIC_GOOGLE_APP_ID:-}
+      # Server-side requests (public share pages) reach the API inside the network.
+      API_INTERNAL_URL: http://api:8000
     command: sh -c "pnpm --filter web auth:migrate && pnpm --filter web dev"
     ports: ["3000:3000"]
     volumes:
       - ../apps/web:/repo/apps/web
+      - ../packages/editor-schema/src:/repo/packages/editor-schema/src
       - /repo/apps/web/node_modules
       - /repo/apps/web/.next
     depends_on:
       postgres: { condition: service_healthy }
       mailpit: { condition: service_started }
+
+  collab:
+    build:
+      context: ..
+      dockerfile: infra/docker/collab.Dockerfile
+      target: dev
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      API_INTERNAL_URL: http://api:8000
+      COLLAB_PORT: "1234"
+    ports: ["1234:1234"]
+    volumes:
+      - ../apps/collab/src:/repo/apps/collab/src
+      - ../packages/editor-schema/src:/repo/packages/editor-schema/src
+    depends_on:
+      api: { condition: service_started }
 
 volumes:
   pgdata:

@@ -48,6 +48,10 @@ class Settings(BaseSettings):
 
     invitation_ttl_hours: int = Field(default=168, ge=1)
 
+    # Shared secret the collaboration server (apps/collab) sends on internal endpoints.
+    # Empty disables those endpoints. Use at least 32 random characters.
+    collab_secret: str = ""
+
     redis_url: str = "redis://localhost:6379/0"
 
     # Object storage: MinIO locally, Cloudflare R2 in production (S3-compatible).
@@ -92,6 +96,9 @@ class Settings(BaseSettings):
     tavily_api_key: str = ""
     # Vision model that reads scanned PDF pages.
     ocr_model: str = "gemini/gemini-3.5-flash-lite"
+    # PDF parser. "docling" reads layout, tables and scans better but needs the docling extra
+    # (`uv sync --extra docling`, or the API image built with INSTALL_DOCLING=true).
+    pdf_parser: Literal["pymupdf", "docling"] = "pymupdf"
     web_search_results: int = Field(default=5, ge=1, le=10)
 
     # Retrieval (see docs/RAG.md).
@@ -112,6 +119,8 @@ class Settings(BaseSettings):
             raise ValueError("REQUIRE_EMAIL_VERIFICATION can't be false in production.")
         if self.is_production and self.llm_fake:
             raise ValueError("LLM_FAKE can't be true in production.")
+        if self.collab_secret and len(self.collab_secret) < 32:
+            raise ValueError("COLLAB_SECRET must be at least 32 characters.")
         return self
 
     @property

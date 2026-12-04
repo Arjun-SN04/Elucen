@@ -35,8 +35,8 @@ down: ## Stop the Docker stack
 logs: ## Tail Docker logs
 	$(COMPOSE) logs -f --tail=100
 
-dev: infra migrate ## Run infra in Docker and api + worker + web locally with hot reload
-	$(MAKE) -j3 dev-api dev-worker dev-web
+dev: infra migrate ## Run infra in Docker and api + worker + web + collab locally with hot reload
+	$(MAKE) -j4 dev-api dev-worker dev-web dev-collab
 
 dev-api: ## Run the API locally (http://localhost:8000)
 	$(API) uv run uvicorn app.main:app --reload --port 8000 --timeout-graceful-shutdown 3
@@ -46,6 +46,9 @@ dev-worker: ## Run the Celery worker locally (restarts on code changes)
 
 dev-web: ## Run the web app locally (http://localhost:3000)
 	pnpm --filter web dev
+
+dev-collab: ## Run the live-editing server locally (ws://localhost:1234; needs COLLAB_SECRET in .env)
+	cd apps/collab && pnpm exec tsx watch --env-file=../../.env src/main.ts
 
 migrate: ## Apply database migrations (Alembic + Better Auth tables)
 	$(API) uv run alembic upgrade head
@@ -62,8 +65,8 @@ test-api: ## API tests (starts the local test Postgres; never uses the cloud dat
 	$(COMPOSE) up -d --wait postgres
 	$(API) uv run pytest
 
-test-web: ## Web unit tests (Vitest)
-	pnpm --filter web test
+test-web: ## Web, collab server and editor schema unit tests (Vitest)
+	pnpm --filter web --filter collab --filter @elucen/editor-schema test
 
 e2e: ## Playwright end-to-end tests (needs the full stack: `make up`)
 	pnpm --filter web e2e

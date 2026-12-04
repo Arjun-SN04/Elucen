@@ -14,18 +14,28 @@ const storageOrigin = new URL(
   process.env.S3_PUBLIC_ENDPOINT_URL || process.env.S3_ENDPOINT_URL || "http://localhost:9000",
 ).origin;
 
+// The collaboration server (WebSocket). Empty = live editing off (pages autosave over the API).
+const collabUrl = process.env.NEXT_PUBLIC_COLLAB_URL ?? "";
+const collabOrigin = collabUrl ? new URL(collabUrl).origin : "";
+
+// Google Drive import loads Google's sign-in and picker scripts, and shows the picker in a frame.
+const googleDrive = Boolean(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID && process.env.NEXT_PUBLIC_GOOGLE_API_KEY);
+const googleScripts = googleDrive ? " https://accounts.google.com https://apis.google.com" : "";
+const googleFrames = googleDrive ? " https://docs.google.com https://accounts.google.com https://content.googleapis.com" : "";
+const googleConnect = googleDrive ? " https://accounts.google.com https://www.googleapis.com" : "";
+
 const csp = [
   "default-src 'self'",
   // Next.js needs inline scripts for hydration; eval only in dev (React refresh).
-  `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"}`,
+  `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"}${googleScripts}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  `connect-src 'self' ${apiOrigin} ${storageOrigin}${isProd ? "" : " ws:"}`,
+  `connect-src 'self' ${apiOrigin} ${storageOrigin}${collabOrigin ? ` ${collabOrigin}` : ""}${googleConnect}${isProd ? "" : " ws:"}`,
   // pdf.js runs in a worker served from our own origin.
   "worker-src 'self' blob:",
   // Cited YouTube videos play in a privacy-enhanced embed.
-  "frame-src https://www.youtube-nocookie.com",
+  `frame-src https://www.youtube-nocookie.com${googleFrames}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self' https://accounts.google.com https://github.com",
@@ -46,7 +56,7 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: path.resolve(__dirname, "../.."),
-  transpilePackages: ["@elucen/api-client"],
+  transpilePackages: ["@elucen/api-client", "@elucen/editor-schema"],
   // Import only the parts of these libraries a page uses (fewer modules to build and ship).
   experimental: { optimizePackageImports: ["@animate-ui/react", "motion", "radix-ui", "lucide-react"] },
   poweredByHeader: false,
