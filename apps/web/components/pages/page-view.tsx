@@ -400,6 +400,8 @@ export function PageView({ pageId, addons }: { pageId: string; addons?: EditorAd
             value={title}
             rows={1}
             readOnly={!editable}
+            // A brand-new page starts with the cursor in its title.
+            autoFocus={editable && !data.title}
             maxLength={500}
             placeholder="Untitled"
             aria-label="Page title"

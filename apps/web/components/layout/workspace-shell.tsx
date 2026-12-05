@@ -16,6 +16,7 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { SourceViewer } from "@/components/viewer/source-viewer";
 import { WorkspaceProvider } from "@/components/workspace/workspace-context";
+import { usePages } from "@/hooks/use-pages";
 import { useWorkspaceEvents } from "@/hooks/use-workspace-events";
 import { useWorkspace } from "@/hooks/use-workspaces";
 import { ApiError } from "@/lib/api";
@@ -94,15 +95,20 @@ const PAGE_NAMES: [suffix: string, label: string][] = [
 function WorkspaceBreadcrumb({ workspaceId, name }: { workspaceId: string; name: string }) {
   const pathname = usePathname();
   const rest = pathname.slice(`/w/${workspaceId}`.length);
-  const page = PAGE_NAMES.find(([suffix]) => rest === suffix || rest.startsWith(`${suffix}/`))?.[1];
+  const pages = usePages(workspaceId);
+  const pageId = /^\/pages\/([0-9a-f-]{36})/.exec(rest)?.[1];
+  const pageTitle = pageId ? pages.data?.find((p) => p.id === pageId)?.title : undefined;
+  const page = pageId
+    ? pageTitle?.trim() || "Untitled"
+    : PAGE_NAMES.find(([suffix]) => rest === suffix || rest.startsWith(`${suffix}/`))?.[1];
   return (
     <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
       {page ? (
         <>
-          <Link href={`/w/${workspaceId}`} className="text-muted-foreground hover:text-foreground truncate transition-colors">
+          <Link href={`/w/${workspaceId}`} className="text-muted-foreground hover:text-foreground hidden truncate transition-colors sm:inline">
             {name}
           </Link>
-          <ChevronRight className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+          <ChevronRight className="text-muted-foreground hidden size-3.5 shrink-0 sm:block" aria-hidden />
           <span className="truncate font-medium" aria-current="page">
             {page}
           </span>
@@ -122,7 +128,7 @@ function TopBar({ workspaceId, name }: { workspaceId: string; name: string }) {
   return (
     <header className="no-print bg-background/80 sticky top-0 z-10 flex h-12 items-center gap-2 border-b px-3 backdrop-blur">
       <SidebarTrigger aria-label="Toggle sidebar" />
-      <Separator orientation="vertical" className="mr-1 h-4" />
+      <Separator orientation="vertical" className="mr-1 h-4 data-vertical:self-center" />
       <WorkspaceBreadcrumb workspaceId={workspaceId} name={name} />
       <div className="ml-auto flex items-center gap-2">
         {searchButton}

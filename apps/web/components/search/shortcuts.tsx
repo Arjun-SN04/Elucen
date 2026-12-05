@@ -64,6 +64,10 @@ export function useAppShortcuts() {
   }, [canEdit, createPage, router, workspace.id]);
 
   const searchButton = (
+    <>
+    <Button variant="ghost" size="icon" className="size-8 sm:hidden" aria-label="Search" onClick={() => setPaletteOpen(true)}>
+      <Search className="size-4" />
+    </Button>
     <Button
       variant="outline"
       size="sm"
@@ -74,6 +78,7 @@ export function useAppShortcuts() {
       <span className="flex-1 text-left">Search…</span>
       <kbd className="bg-muted rounded px-1.5 font-mono text-[10px]">{MOD} K</kbd>
     </Button>
+    </>
   );
 
   const dialogs = (
