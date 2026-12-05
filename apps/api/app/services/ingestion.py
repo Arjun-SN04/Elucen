@@ -15,6 +15,7 @@ import structlog
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core import tracing
 from app.core.events import EventBus
 from app.db.base import utcnow
 from app.db.models import Chunk, PageContent, Source, SourceStatus, SourceType, UsageEvent, UsageKind
@@ -201,6 +202,7 @@ async def ingest(deps: IngestionDeps, source_id: uuid.UUID) -> None:
         if source is None or source.archived_at is not None or source.status == SourceStatus.ready:
             return
         session.expunge(source)
+    tracing.bind(workspace_id=source.workspace_id, user_id=source.created_by)
     progress = _Progress(deps, source)
     bound = log.bind(source_id=str(source_id), workspace_id=str(source.workspace_id), type=source.type.value)
 

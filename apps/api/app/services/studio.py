@@ -14,6 +14,7 @@ import structlog
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core import tracing
 from app.core.events import EventBus
 from app.db.models import AudioOverview, StudySet, UsageEvent, UsageKind
 from app.llm.client import ChatMessage, ChatModel, LLMError
@@ -108,6 +109,7 @@ async def produce_audio(deps: StudioDeps, overview_id: uuid.UUID) -> None:
         if overview is None or overview.status != "queued":
             return
         workspace_id, user_id = overview.workspace_id, overview.created_by
+        tracing.bind(workspace_id=workspace_id, user_id=user_id)
         overview.status = "scripting"
         await session.commit()
         items = await sample_sources(session, workspace_id, overview.source_ids, token_budget=SOURCE_TOKENS)
@@ -255,6 +257,7 @@ async def generate_study_set(deps: StudioDeps, set_id: uuid.UUID, count: int = 1
         if study is None or study.status != "queued":
             return
         workspace_id, user_id, kind = study.workspace_id, study.created_by, study.type
+        tracing.bind(workspace_id=workspace_id, user_id=user_id)
         study.status = "running"
         await session.commit()
         items = await sample_sources(session, workspace_id, study.source_ids, token_budget=SOURCE_TOKENS)

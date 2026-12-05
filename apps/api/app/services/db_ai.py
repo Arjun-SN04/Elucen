@@ -15,6 +15,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core import tracing
 from app.core.errors import AppError
 from app.core.events import EventBus
 from app.db.base import utcnow
@@ -144,6 +145,7 @@ async def run_fill(
         if prop is None or prop.type != "ai":
             return
         workspace = await session.get(Workspace, prop.workspace_id)
+        tracing.bind(workspace_id=prop.workspace_id)
         if workspace is not None and await plans.monthly_ai_tokens(session, workspace.id) >= (
             plans.limits_for(workspace).monthly_ai_tokens
         ):

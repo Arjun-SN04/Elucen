@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core import tracing
 from app.core.errors import AppError
 from app.core.events import EventBus
 from app.core.jobs import JobQueue
@@ -585,6 +586,7 @@ async def execute(deps: ResearchDeps, run_id: uuid.UUID) -> None:
         run = await session.get(AgentRun, run_id)
         if run is None or run.status != "queued":
             return
+        tracing.bind(workspace_id=run.workspace_id, user_id=run.created_by)
         run.status = "running"
         run.started_at = utcnow()
         await session.commit()

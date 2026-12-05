@@ -120,6 +120,13 @@ class Settings(BaseSettings):
     context_token_budget: int = Field(default=6000, ge=500)
 
     chat_rate_limit_per_minute: int = Field(default=20, ge=1)
+    # Langfuse tracing of every AI call; off unless both keys are set.
+    langfuse_public_key: str = ""
+    langfuse_secret_key: str = ""
+    langfuse_host: str = "https://cloud.langfuse.com"
+    # Sentry error reporting; off without a DSN.
+    sentry_dsn: str = ""
+    sentry_traces_sample_rate: float = Field(default=0.0, ge=0, le=1)
     # Requests per minute for each public API key.
     api_rate_limit_per_minute: int = Field(default=60, ge=1)
 

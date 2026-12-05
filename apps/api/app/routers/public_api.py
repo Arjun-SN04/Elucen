@@ -9,9 +9,10 @@ from contextlib import aclosing
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from app.core import tracing
 from app.core.deps import (
     AIDep,
     JobQueueDep,
@@ -21,6 +22,7 @@ from app.core.deps import (
     SettingsDep,
     StorageDep,
     WorkspaceContext,
+    route_name,
 )
 from app.core.errors import AppError, Forbidden, NotAuthenticated
 from app.core.ratelimit import enforce
@@ -56,6 +58,7 @@ async def key_context(
     sessionmaker: SessionmakerDep,
     limiter: RateLimiterDep,
     settings: SettingsDep,
+    request: Request,
 ) -> KeyContext:
     token = credentials.credentials if credentials and credentials.scheme.lower() == "bearer" else ""
     if not keys.looks_like_key(token):
@@ -65,6 +68,9 @@ async def key_context(
         access = await keys.authenticate(session, token)
         await session.commit()
     await enforce(limiter, f"apikey:{access.key.id}", limit=settings.api_rate_limit_per_minute)
+    tracing.bind(
+        feature=f"api.{route_name(request)}", workspace_id=access.workspace.id, user_id=access.key.created_by
+    )
     return KeyContext(
         user=AuthUser(id=access.key.created_by, email=access.email, name=access.name),
         workspace=access.workspace,

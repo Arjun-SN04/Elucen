@@ -4,6 +4,7 @@ import asyncio
 import uuid
 
 from app.core.config import get_settings
+from app.core.tracing import trace_scope
 from app.services.research import execute
 from app.services.studio import generate_study_set, produce_audio
 from app.worker.celery_app import celery_app
@@ -11,18 +12,21 @@ from app.worker.runtime import research_deps, studio_deps
 
 
 async def _research(run_id: uuid.UUID) -> None:
-    async with research_deps(get_settings()) as deps:
-        await execute(deps, run_id)
+    with trace_scope("research"):
+        async with research_deps(get_settings()) as deps:
+            await execute(deps, run_id)
 
 
 async def _audio(overview_id: uuid.UUID) -> None:
-    async with studio_deps(get_settings()) as deps:
-        await produce_audio(deps, overview_id)
+    with trace_scope("audio_overview"):
+        async with studio_deps(get_settings()) as deps:
+            await produce_audio(deps, overview_id)
 
 
 async def _study(set_id: uuid.UUID, count: int) -> None:
-    async with studio_deps(get_settings()) as deps:
-        await generate_study_set(deps, set_id, count)
+    with trace_scope("study_set"):
+        async with studio_deps(get_settings()) as deps:
+            await generate_study_set(deps, set_id, count)
 
 
 # The agent enforces its own timeout (RESEARCH_TIMEOUT_SECONDS, at most 30 minutes); these limits

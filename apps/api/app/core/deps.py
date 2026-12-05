@@ -14,6 +14,7 @@ from fastapi import Depends, Path, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core import tracing
 from app.core.config import Settings
 from app.core.email import EmailSender
 from app.core.errors import Forbidden, NotAuthenticated, NotFound
@@ -79,6 +80,7 @@ def require_role(minimum: Role) -> Callable[..., Awaitable[WorkspaceContext]]:
         workspace_id: Annotated[uuid.UUID, Path()],
         user: CurrentUser,
         session: SessionDep,
+        request: Request,
     ) -> WorkspaceContext:
         membership = await get_membership(session, workspace_id, user.id)
         # End the read transaction now so the connection goes back to the pool; otherwise a
@@ -88,9 +90,16 @@ def require_role(minimum: Role) -> Callable[..., Awaitable[WorkspaceContext]]:
             raise NotFound("Workspace not found.")
         if not membership.role.at_least(minimum):
             raise Forbidden(f"This action requires the {minimum.value} role or higher.")
+        # AI calls made for this request are traced under the route's name.
+        tracing.bind(feature=route_name(request), workspace_id=workspace_id, user_id=user.id)
         return WorkspaceContext(user=user, workspace=membership.workspace, role=membership.role)
 
     return dependency
+
+
+def route_name(request: Request) -> str:
+    route = request.scope.get("route")
+    return str(getattr(route, "operation_id", None) or getattr(route, "name", None) or request.url.path)
 
 
 ViewerCtx = Annotated[WorkspaceContext, Depends(require_role(Role.viewer))]

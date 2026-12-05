@@ -11,6 +11,7 @@ from app.core.errors import install_error_handlers
 from app.core.events import RedisEventBus
 from app.core.jobs import CeleryJobQueue
 from app.core.logging import RequestContextMiddleware, configure_logging
+from app.core.observability import init_observability
 from app.core.ratelimit import RedisRateLimiter
 from app.core.security import JWKSVerifier, http_jwks_fetcher
 from app.db.session import create_engine, create_sessionmaker
@@ -46,6 +47,7 @@ API_PREFIX = "/v1"
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level, json=settings.environment != "development")
+    init_observability(settings, "api")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

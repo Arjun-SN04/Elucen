@@ -5,6 +5,15 @@ from dataclasses import dataclass
 from app.core.config import Settings
 from app.llm.client import ChatModel, FakeChat, LiteLLMChat
 from app.llm.models import configured_chat_models, provider_keys
+from app.llm.traced import (
+    TracedChat,
+    TracedEmbedder,
+    TracedPageReader,
+    TracedReranker,
+    TracedTranscriber,
+    TracedTTS,
+    TracedWebSearch,
+)
 from app.llm.tts import TTS, EdgeTTS, FakeTTS, OpenAITTS
 from app.rag.embedding import Embedder, FakeEmbedder, LiteLLMEmbedder
 from app.rag.parsing.docling_pdf import PdfConverter, load_docling
@@ -31,6 +40,18 @@ class AIServices:
 
 
 def build_ai_services(settings: Settings) -> AIServices:
+    """The models, each wrapped so its calls are traced (app.core.tracing)."""
+    ai = _build_ai_services(settings)
+    return AIServices(
+        embedder=TracedEmbedder(ai.embedder),
+        chat=TracedChat(ai.chat, "chat"),
+        fast=TracedChat(ai.fast, "fast"),
+        reranker=TracedReranker(ai.reranker),
+        web=TracedWebSearch(ai.web) if ai.web is not None else None,
+    )
+
+
+def _build_ai_services(settings: Settings) -> AIServices:
     if settings.llm_fake:
         fake = FakeChat()
         return AIServices(
@@ -77,6 +98,15 @@ class MediaServices:
 
 
 def build_media_services(settings: Settings) -> MediaServices:
+    media = _build_media_services(settings)
+    return MediaServices(
+        transcriber=TracedTranscriber(media.transcriber) if media.transcriber else None,
+        page_reader=TracedPageReader(media.page_reader) if media.page_reader else None,
+        pdf_converter=media.pdf_converter,
+    )
+
+
+def _build_media_services(settings: Settings) -> MediaServices:
     """Speech-to-text (Groq Whisper) and scanned-page OCR (Gemini), when keys are configured."""
     pdf_converter = load_docling() if settings.pdf_parser == "docling" else None
     if settings.llm_fake:
@@ -97,6 +127,11 @@ OPENAI_VOICES = ("onyx", "nova")
 
 
 def build_tts(settings: Settings) -> TTS | None:
+    tts = _build_tts(settings)
+    return TracedTTS(tts) if tts is not None else None
+
+
+def _build_tts(settings: Settings) -> TTS | None:
     """The speech provider for audio overviews, or None when it's turned off."""
     if settings.llm_fake:
         return FakeTTS()
