@@ -31,6 +31,8 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
+  // Audio overviews (and uploaded media) stream from object storage through presigned URLs.
+  `media-src 'self' blob: ${storageOrigin}`,
   `connect-src 'self' ${apiOrigin} ${storageOrigin}${collabOrigin ? ` ${collabOrigin}` : ""}${googleConnect}${isProd ? "" : " ws:"}`,
   // pdf.js runs in a worker served from our own origin.
   "worker-src 'self' blob:",

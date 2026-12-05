@@ -1,6 +1,6 @@
 "use client";
 
-import { Home, Library, MessageSquare, Settings, Users } from "lucide-react";
+import { GraduationCap, Home, Library, MessageSquare, Settings, Telescope, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -30,6 +30,8 @@ export function AppSidebar() {
     { href: base, label: "Home", icon: Home, exact: true },
     { href: `${base}/chat`, label: "Chat", icon: MessageSquare, exact: false },
     { href: `${base}/sources`, label: "Sources", icon: Library, exact: false },
+    { href: `${base}/research`, label: "Research", icon: Telescope, exact: false },
+    { href: `${base}/studio`, label: "Studio", icon: GraduationCap, exact: false },
     { href: `${base}/settings/members`, label: "Members", icon: Users, exact: false },
     { href: `${base}/settings`, label: "Settings", icon: Settings, exact: true },
   ];

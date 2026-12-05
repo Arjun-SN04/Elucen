@@ -6,6 +6,7 @@ import { useEffect } from "react";
 
 import { dbKeys, patchRowCaches, type Database } from "@/hooks/use-databases";
 import { patchSourceCaches, sourceKeys } from "@/hooks/use-sources";
+import { addStep, patchRun, studioKeys } from "@/hooks/use-studio";
 import { API_URL, getApiToken } from "@/lib/api";
 
 const MAX_BACKOFF_MS = 30_000;
@@ -60,6 +61,33 @@ export function useWorkspaceEvents(workspaceId: string): void {
                 : old,
             );
             if (e.status !== "running") void qc.invalidateQueries({ queryKey: dbKeys.rows(workspaceId, e.database_id) });
+            continue;
+          }
+          if (message.event === "agent") {
+            const e = message.data;
+            if (e.step) addStep(qc, workspaceId, e.run_id, e.step);
+            patchRun(qc, workspaceId, e.run_id, (run) => ({
+              ...run,
+              status: e.status,
+              tokens: e.tokens ?? run.tokens,
+              error: e.error !== undefined ? e.error : run.error,
+              result_page_id: e.result_page_id ?? run.result_page_id,
+            }));
+            if (e.status !== "running") {
+              void qc.invalidateQueries({ queryKey: studioKeys.run(workspaceId, e.run_id) });
+              // The report is a new page in the sidebar.
+              if (e.result_page_id) void qc.invalidateQueries({ queryKey: ["workspaces", workspaceId, "pages"] });
+            }
+            continue;
+          }
+          if (message.event === "studio") {
+            const e = message.data;
+            const [list, detail] =
+              e.kind === "audio"
+                ? [studioKeys.audios(workspaceId), studioKeys.audio(workspaceId, e.id)]
+                : [studioKeys.sets(workspaceId), studioKeys.set(workspaceId, e.id)];
+            void qc.invalidateQueries({ queryKey: list, exact: true });
+            void qc.invalidateQueries({ queryKey: detail });
             continue;
           }
           if (message.event !== "source") continue;
