@@ -13,6 +13,8 @@ class UsageKind(enum.StrEnum):
     chat = "chat"
     embed = "embed"
     ai_column = "ai_column"
+    agent = "agent"
+    tts = "tts"
 
 
 class UsageEvent(UUIDPrimaryKey, Timestamps, Base):

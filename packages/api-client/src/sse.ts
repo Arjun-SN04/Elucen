@@ -48,6 +48,22 @@ export type WorkspaceEvent =
         row_id?: string;
         value?: string | null;
       };
+    }
+  | {
+      event: "agent";
+      data: {
+        type: "agent";
+        run_id: string;
+        status: components["schemas"]["RunOut"]["status"];
+        tokens?: number;
+        error?: string | null;
+        result_page_id?: string | null;
+        step?: components["schemas"]["StepOut"];
+      };
+    }
+  | {
+      event: "studio";
+      data: { type: "studio"; kind: "audio" | "study"; id: string; status: string };
     };
 
 export interface RawEvent {

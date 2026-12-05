@@ -13,6 +13,7 @@ from typing import Any, Protocol
 import litellm
 import structlog
 
+from app.llm.fake_studio import fake_studio
 from app.llm.models import api_key_for
 
 log = structlog.get_logger(__name__)
@@ -235,6 +236,9 @@ class FakeChat:
 
     def _answer(self, messages: list[ChatMessage]) -> str:
         system = "\n".join(m.content for m in messages if m.role == "system")
+        studio = fake_studio(system, messages[-1].content)
+        if studio is not None:
+            return studio
         if "standalone question" in system:
             return messages[-1].content.rsplit("Follow-up question:", 1)[-1].strip()
         if "writing assistant inside a document editor" in system:

@@ -30,6 +30,7 @@ from app.routers import (
     public,
     search,
     sources,
+    studio,
     workspaces,
 )
 from app.schemas.common import ErrorResponse
@@ -104,6 +105,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         conversations.router,
         pages.router,
         databases.router,
+        studio.router,
         page_ai.router,
         search.router,
         public.router,

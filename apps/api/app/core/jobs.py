@@ -18,6 +18,12 @@ class JobQueue(Protocol):
         delay_seconds: int = 0,
     ) -> None: ...
 
+    def enqueue_research(self, run_id: uuid.UUID) -> None: ...
+
+    def enqueue_audio(self, overview_id: uuid.UUID) -> None: ...
+
+    def enqueue_study(self, set_id: uuid.UUID, count: int) -> None: ...
+
 
 class CeleryJobQueue:
     def enqueue_ingest(self, source_id: uuid.UUID, *, delay_seconds: int = 0) -> None:
@@ -40,6 +46,21 @@ class CeleryJobQueue:
             countdown=delay_seconds or None,
         )
 
+    def enqueue_research(self, run_id: uuid.UUID) -> None:
+        from app.worker.tasks.studio import run_research
+
+        run_research.delay(str(run_id))
+
+    def enqueue_audio(self, overview_id: uuid.UUID) -> None:
+        from app.worker.tasks.studio import make_audio_overview
+
+        make_audio_overview.delay(str(overview_id))
+
+    def enqueue_study(self, set_id: uuid.UUID, count: int) -> None:
+        from app.worker.tasks.studio import make_study_set
+
+        make_study_set.delay(str(set_id), count)
+
 
 @dataclass(frozen=True)
 class AIFillJob:
@@ -53,6 +74,18 @@ class RecordingJobQueue:
     def __init__(self) -> None:
         self.ingest: list[uuid.UUID] = []
         self.ai_fills: list[AIFillJob] = []
+        self.research: list[uuid.UUID] = []
+        self.audio: list[uuid.UUID] = []
+        self.study: list[tuple[uuid.UUID, int]] = []
+
+    def enqueue_research(self, run_id: uuid.UUID) -> None:
+        self.research.append(run_id)
+
+    def enqueue_audio(self, overview_id: uuid.UUID) -> None:
+        self.audio.append(overview_id)
+
+    def enqueue_study(self, set_id: uuid.UUID, count: int) -> None:
+        self.study.append((set_id, count))
 
     def enqueue_ai_fill(
         self,

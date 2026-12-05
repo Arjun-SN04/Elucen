@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from app.core.config import Settings
 from app.llm.client import ChatModel, FakeChat, LiteLLMChat
 from app.llm.models import configured_chat_models, provider_keys
+from app.llm.tts import TTS, EdgeTTS, FakeTTS, OpenAITTS
 from app.rag.embedding import Embedder, FakeEmbedder, LiteLLMEmbedder
 from app.rag.parsing.docling_pdf import PdfConverter, load_docling
 from app.rag.parsing.media import (
@@ -89,3 +90,25 @@ def build_media_services(settings: Settings) -> MediaServices:
         if settings.gemini_api_key
         else None,
     )
+
+
+EDGE_VOICES = ("en-US-AndrewMultilingualNeural", "en-US-AvaMultilingualNeural")
+OPENAI_VOICES = ("onyx", "nova")
+
+
+def build_tts(settings: Settings) -> TTS | None:
+    """The speech provider for audio overviews, or None when it's turned off."""
+    if settings.llm_fake:
+        return FakeTTS()
+    provider = settings.tts_provider
+    if provider == "off":
+        return None
+    if provider == "openai" or (provider == "auto" and settings.openai_api_key):
+        if not settings.openai_api_key:
+            return None
+        return OpenAITTS(
+            settings.openai_api_key,
+            settings.tts_voice_a or OPENAI_VOICES[0],
+            settings.tts_voice_b or OPENAI_VOICES[1],
+        )
+    return EdgeTTS(settings.tts_voice_a or EDGE_VOICES[0], settings.tts_voice_b or EDGE_VOICES[1])

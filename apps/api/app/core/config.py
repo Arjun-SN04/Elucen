@@ -101,6 +101,18 @@ class Settings(BaseSettings):
     pdf_parser: Literal["pymupdf", "docling"] = "pymupdf"
     web_search_results: int = Field(default=5, ge=1, le=10)
 
+    # Text to speech for audio overviews. "auto" uses OpenAI when OPENAI_API_KEY is set, otherwise
+    # Edge TTS (Microsoft's online voices, no key). Voices are for host A and host B; leave them
+    # empty for the provider's defaults.
+    tts_provider: Literal["auto", "edge", "openai", "off"] = "auto"
+    tts_voice_a: str = ""
+    tts_voice_b: str = ""
+
+    # Research agent limits, per run.
+    research_max_steps: int = Field(default=40, ge=10, le=200)
+    research_token_budget: int = Field(default=80_000, ge=5_000)
+    research_timeout_seconds: int = Field(default=300, ge=30, le=1800)
+
     # Retrieval (see docs/RAG.md).
     retrieval_candidates: int = Field(default=40, ge=1)
     rerank_top_n: int = Field(default=20, ge=1)
