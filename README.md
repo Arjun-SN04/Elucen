@@ -12,6 +12,7 @@ The full product spec is in [docs/SPEC.md](docs/SPEC.md), technical decisions ar
 - **Phase 3:** several people editing one page live (cursors and avatars), comments with @mentions and in-app notifications, version history with a diff view and a snapshot before every AI edit, page sharing (only me, workspace, or a public read-only link), Google Drive import, and optional Docling for complex PDFs.
 - **Phase 4:** databases whose rows are pages, with typed properties; table, board and calendar views; filters and sorts; AI columns that fill themselves with live progress; "Ask your database" in plain words; and templates or a database designed from a description.
 - **Phase 5:** a research agent that plans, searches your sources and the web, drafts, checks its draft and saves a cited report page, with a live step timeline; two-host audio overviews with a synced transcript; flashcards and quizzes that cite their sources, with practice scores.
+- **Phase 6:** Stripe billing with Free, Pro and Team limits; workspace API keys and a public API to add sources and ask questions; Langfuse tracing of every AI call and Sentry error reporting; Ragas answer-quality evals with run comparison; admin analytics; nightly database backups ([deploy guide](docs/DEPLOY.md), [public API](docs/PUBLIC_API.md)).
 
 ## Repository layout
 

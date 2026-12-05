@@ -172,6 +172,55 @@ Building the images uses more memory than running them. If a build fails on a 2 
 (`sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile`),
 or build elsewhere and push the images to a registry.
 
+## 8. Optional services
+
+### Billing: Stripe
+
+Without Stripe keys every workspace stays on Free and billing is hidden. To sell Pro and Team:
+
+1. In the Stripe dashboard (start in **test mode**) create two products with recurring prices,
+   for example Pro and Team, and copy their price ids (`price_…`).
+2. **Developers → API keys**: copy the secret key (`sk_test_…`, later `sk_live_…`).
+3. **Developers → Webhooks → Add endpoint**: `https://<domain>/v1/billing/webhook`, with the
+   events `checkout.session.completed` and `customer.subscription.created`, `.updated` and
+   `.deleted`. Copy its signing secret (`whsec_…`).
+4. **Settings → Billing → Customer portal**: turn it on and allow switching between your two
+   prices and cancelling.
+5. Fill in `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_PRO` and
+   `STRIPE_PRICE_TEAM`, and restart.
+
+Workspace owners then upgrade from **Settings → Plan and billing**. Test with the card
+`4242 4242 4242 4242`. The plan changes when the webhook arrives, usually within seconds. Plan
+limits (sources, storage, monthly AI tokens, members) are in `apps/api/app/services/plans.py`.
+
+Locally, forward webhooks with the Stripe CLI:
+`stripe listen --forward-to localhost:8000/v1/billing/webhook` (it prints the `whsec_…` to use).
+
+### Tracing: Langfuse
+
+Every AI call (chat, embeddings, reranking, speech, OCR, web search) is traced with its feature,
+workspace, user, model, tokens, cost and latency. Create a project at
+https://cloud.langfuse.com (or self-host), copy its public and secret keys into
+`LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY`, set `LANGFUSE_HOST` for your region, and
+restart. Traces are named after the feature (for example `sendMessage`, `research`, `eval`) and
+tagged with the workspace.
+
+### Errors: Sentry
+
+Create a project at https://sentry.io and copy its DSN into `SENTRY_DSN` (API, worker and web
+server) and `NEXT_PUBLIC_SENTRY_DSN` (browsers). The browser DSN is built into the web image, so
+rebuild after setting it. `SENTRY_TRACES_SAMPLE_RATE` (0 to 1) turns on performance tracing.
+Expected errors (4xx) aren't reported.
+
+### Public API and evals
+
+Workspace admins create API keys in **Settings → API keys**; see [PUBLIC_API.md](PUBLIC_API.md).
+**Evals** (admins) answer a set of test questions with the live pipeline and score them with
+Ragas, using the configured chat model as the judge. Judging takes several model calls per
+question (one per retrieved passage for context precision); a test run used about 8,000 tokens
+per question. Runs count against the workspace's monthly AI tokens and can hit a free Groq plan's
+per-minute limit (calls then fall back to the next model).
+
 ## Updating
 
 ```bash
@@ -183,12 +232,56 @@ Migrations run automatically before the API and web start.
 
 ## Backups
 
-- **Database:** Neon keeps point-in-time history (restore from the dashboard; how far back
-  depends on the plan). For your own copies, run `pg_dump "$DATABASE_URL" -Fc > elucen.dump`
-  from any machine with the Postgres client. Use the *direct* (non-pooler) connection string
-  for dumps.
-- **Files:** R2 is durable storage. For a second copy, sync the bucket to another one with `rclone`.
-- **Redis** only holds queues and counters, so no backup is needed.
+The database is the only thing to back up: files live in R2, and Redis only holds queues and
+counters.
+
+**Neon's own history.** Neon keeps point-in-time history (restore or branch from the dashboard;
+how far back depends on the plan). That covers mistakes made in the app.
+
+**Your own nightly dumps** (`infra/backup.sh`) cover losing the Neon project or account. The
+script needs only Docker: `pg_dump` runs in a container matching the server's Postgres version.
+It checks that each dump can be read, keeps `BACKUP_KEEP_DAYS` days of them in `BACKUP_DIR`, and
+copies each to a bucket when `BACKUP_S3_*` is set.
+
+1. In Cloudflare, create a second bucket (for example `elucen-backups`) and an API token with
+   *Object Read & Write* on it only. A separate bucket and token mean a leaked app key can't
+   delete the backups.
+2. In `prod.env` set `BACKUP_DATABASE_URL` to Neon's **direct** connection string (in
+   **Connect**, turn off *Connection pooling*; `pg_dump` doesn't work through the pooler), and the
+   `BACKUP_S3_*` settings:
+   ```
+   BACKUP_DATABASE_URL=postgresql://user:password@ep-xxx.eu-central-1.aws.neon.tech/neondb?sslmode=require
+   BACKUP_S3_BUCKET=elucen-backups
+   BACKUP_S3_ENDPOINT_URL=https://<account-id>.r2.cloudflarestorage.com
+   BACKUP_S3_ACCESS_KEY_ID=...
+   BACKUP_S3_SECRET_ACCESS_KEY=...
+   ```
+3. Run it once by hand, then schedule it (`crontab -e`):
+   ```bash
+   sudo mkdir -p /var/backups/elucen && sudo chown $USER /var/backups/elucen
+   infra/backup.sh
+   # 15 3 * * * cd /home/you/elucen && infra/backup.sh >> /var/log/elucen-backup.log 2>&1
+   ```
+4. Optional: in the backup bucket, add a lifecycle rule that deletes objects under `db/` after
+   30 days.
+
+**Restoring.** Restore into a new, empty database first and check it, rather than over the live
+one:
+
+1. In Neon create a branch or a new database, and point `BACKUP_DATABASE_URL` at it (direct
+   connection).
+2. Fetch the dump if it's only in the bucket:
+   `aws s3 cp s3://elucen-backups/db/elucen-<time>.dump . --endpoint-url $BACKUP_S3_ENDPOINT_URL`
+   (or download it from the R2 dashboard).
+3. `infra/backup.sh --restore elucen-<time>.dump` and type `restore` to confirm. It replaces
+   every table in that database.
+4. Point `DATABASE_URL` at the restored database (its **pooled** string) and
+   `docker compose -f infra/docker-compose.prod.yml --env-file infra/prod.env up -d`. Migrations
+   bring an older dump up to date on start.
+
+Try a restore once after setting this up: a backup you haven't restored is a hope, not a backup.
+
+**Files.** R2 stores objects durably. For a second copy, sync the bucket elsewhere with `rclone sync`.
 
 ## Logs
 
