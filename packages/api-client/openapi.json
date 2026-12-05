@@ -1,6 +1,96 @@
 {
   "components": {
     "schemas": {
+      "AnalyticsOut": {
+        "properties": {
+          "answers": {
+            "title": "Answers",
+            "type": "integer"
+          },
+          "askers": {
+            "title": "Askers",
+            "type": "integer"
+          },
+          "avg_latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Latency Ms"
+          },
+          "conversations": {
+            "title": "Conversations",
+            "type": "integer"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "per_day": {
+            "items": {
+              "$ref": "#/components/schemas/DayCountOut"
+            },
+            "title": "Per Day",
+            "type": "array"
+          },
+          "questions": {
+            "title": "Questions",
+            "type": "integer"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "thumbs_down": {
+            "title": "Thumbs Down",
+            "type": "integer"
+          },
+          "thumbs_up": {
+            "title": "Thumbs Up",
+            "type": "integer"
+          },
+          "top_sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceCountOut"
+            },
+            "title": "Top Sources",
+            "type": "array"
+          },
+          "unanswered": {
+            "items": {
+              "$ref": "#/components/schemas/UnansweredOut"
+            },
+            "title": "Unanswered",
+            "type": "array"
+          },
+          "unanswered_count": {
+            "title": "Unanswered Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "since",
+          "days",
+          "questions",
+          "conversations",
+          "askers",
+          "answers",
+          "thumbs_up",
+          "thumbs_down",
+          "avg_latency_ms",
+          "per_day",
+          "top_sources",
+          "unanswered",
+          "unanswered_count"
+        ],
+        "title": "AnalyticsOut",
+        "type": "object"
+      },
       "AnswerSettings": {
         "description": "Workspace defaults for how answers are written.",
         "properties": {
@@ -1181,6 +1271,25 @@
           "views"
         ],
         "title": "DatabaseOut",
+        "type": "object"
+      },
+      "DayCountOut": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "questions": {
+            "title": "Questions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "questions"
+        ],
+        "title": "DayCountOut",
         "type": "object"
       },
       "DriveImportFailure": {
@@ -4622,6 +4731,40 @@
         "title": "Sort",
         "type": "object"
       },
+      "SourceCountOut": {
+        "properties": {
+          "answers": {
+            "title": "Answers",
+            "type": "integer"
+          },
+          "citations": {
+            "title": "Citations",
+            "type": "integer"
+          },
+          "source_id": {
+            "format": "uuid",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "title",
+          "type",
+          "citations",
+          "answers"
+        ],
+        "title": "SourceCountOut",
+        "type": "object"
+      },
       "SourceHit": {
         "properties": {
           "id": {
@@ -5361,6 +5504,34 @@
           "icon"
         ],
         "title": "TemplateOut",
+        "type": "object"
+      },
+      "UnansweredOut": {
+        "properties": {
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "not_found",
+              "thumbs_down"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "reason",
+          "asked_at"
+        ],
+        "title": "UnansweredOut",
         "type": "object"
       },
       "UnreadCount": {
@@ -7704,6 +7875,107 @@
         "summary": "Update Workspace",
         "tags": [
           "workspaces"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace_id}/analytics": {
+      "get": {
+        "description": "Questions per day, the most-cited sources and unanswered questions over the last `days`.",
+        "operationId": "getWorkspaceAnalytics",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 365,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Rate limited"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Analytics",
+        "tags": [
+          "analytics"
         ]
       }
     },

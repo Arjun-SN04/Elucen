@@ -258,6 +258,26 @@ export interface paths {
         patch: operations["updateWorkspace"];
         trace?: never;
     };
+    "/v1/workspaces/{workspace_id}/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Analytics
+         * @description Questions per day, the most-cited sources and unanswered questions over the last `days`.
+         */
+        get: operations["getWorkspaceAnalytics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/workspaces/{workspace_id}/api-keys": {
         parameters: {
             query?: never;
@@ -1846,6 +1866,38 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnalyticsOut */
+        AnalyticsOut: {
+            /** Answers */
+            answers: number;
+            /** Askers */
+            askers: number;
+            /** Avg Latency Ms */
+            avg_latency_ms: number | null;
+            /** Conversations */
+            conversations: number;
+            /** Days */
+            days: number;
+            /** Per Day */
+            per_day: components["schemas"]["DayCountOut"][];
+            /** Questions */
+            questions: number;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Thumbs Down */
+            thumbs_down: number;
+            /** Thumbs Up */
+            thumbs_up: number;
+            /** Top Sources */
+            top_sources: components["schemas"]["SourceCountOut"][];
+            /** Unanswered */
+            unanswered: components["schemas"]["UnansweredOut"][];
+            /** Unanswered Count */
+            unanswered_count: number;
+        };
         /**
          * AnswerSettings
          * @description Workspace defaults for how answers are written.
@@ -2265,6 +2317,16 @@ export interface components {
             properties: components["schemas"]["PropertyOut"][];
             /** Views */
             views: components["schemas"]["ViewOut"][];
+        };
+        /** DayCountOut */
+        DayCountOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Questions */
+            questions: number;
         };
         /** DriveImportFailure */
         DriveImportFailure: {
@@ -3523,6 +3585,22 @@ export interface components {
             /** Property */
             property: string;
         };
+        /** SourceCountOut */
+        SourceCountOut: {
+            /** Answers */
+            answers: number;
+            /** Citations */
+            citations: number;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Title */
+            title: string;
+            /** Type */
+            type: string;
+        };
         /** SourceHit */
         SourceHit: {
             /**
@@ -3805,6 +3883,21 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** UnansweredOut */
+        UnansweredOut: {
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /** Question */
+            question: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "not_found" | "thumbs_down";
         };
         /** UnreadCount */
         UnreadCount: {
@@ -5184,6 +5277,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspaceOut"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getWorkspaceAnalytics: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsOut"];
                 };
             };
             /** @description Not authenticated */
