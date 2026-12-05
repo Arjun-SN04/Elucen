@@ -1,8 +1,57 @@
 # Elucen
 
-An AI knowledge workspace: bring your sources together and get answers you can verify. Every answer cites the exact page, paragraph or timestamp it came from.
+**An AI knowledge workspace: bring your documents, web pages, videos and notes together, ask questions, and get answers that cite the exact page, paragraph or timestamp they came from.**
 
-The full product spec is in [docs/SPEC.md](docs/SPEC.md), technical decisions are in [docs/DECISIONS.md](docs/DECISIONS.md), and the RAG pipeline is described in [docs/RAG.md](docs/RAG.md).
+![Next.js](https://img.shields.io/badge/Next.js_15-000000?logo=nextdotjs&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white) ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white) ![Python](https://img.shields.io/badge/Python_3.12-3776AB?logo=python&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/Postgres_+_pgvector-4169E1?logo=postgresql&logoColor=white) ![Redis](https://img.shields.io/badge/Redis-DC382D?logo=redis&logoColor=white) ![Celery](https://img.shields.io/badge/Celery-37814A?logo=celery&logoColor=white) ![LangGraph](https://img.shields.io/badge/LangGraph-1C3C3C) ![Yjs](https://img.shields.io/badge/Yjs_+_Hocuspocus-F7DF1E) ![Stripe](https://img.shields.io/badge/Stripe-635BFF?logo=stripe&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+
+Think **NotebookLM meets Notion**: a shared workspace where you collect sources, write pages, build databases and work with AI, and every answer can be checked against its source in one click. Around 65K lines of TypeScript and Python across a Next.js app, a FastAPI API with Celery workers, and a real-time collaboration server.
+
+---
+
+## Highlights
+
+- **Answers you can verify.** Chat answers stream in with `[n]` citations. Hover to preview; click to open the source at that page (with the line highlighted) or that moment in the video.
+- **RAG pipeline written from scratch** (no LangChain): structure-aware chunking, **hybrid search** (pgvector HNSW + Postgres full-text) merged with Reciprocal Rank Fusion, optional reranking, token-budgeted context and prompt-injection-safe source delimiting.
+- **Almost any source.** PDF (including scanned), DOCX, PowerPoint, Excel, CSV, EPUB, Markdown, web pages, YouTube, audio and video, plus Google Drive import, with live processing progress.
+- **Pages with a block editor** (Tiptap), AI writing inside pages, and **live multiplayer editing** with cursors (Yjs + Hocuspocus), comments with @mentions, notifications and version history with diffs.
+- **Databases** whose rows are pages: typed properties, table / board / calendar views, filters and sorts, **AI columns** that fill themselves, and "ask your database" in plain words.
+- **AI extras.** A **research agent** (LangGraph) that plans, searches your sources and the web, drafts, checks itself and saves a cited report; two-host **audio overviews** with a synced transcript; **flashcards and quizzes** that cite their sources.
+- **Ready for real users.** Stripe billing (Free, Pro, Team), workspace API keys and a public API, Langfuse tracing of every AI call, Sentry error reporting, Ragas answer-quality evals, admin analytics and nightly backups.
+- **Secure by design.** Better Auth sessions exchanged for short-lived Ed25519-signed JWTs, role checks on every workspace route, tenant isolation, SSRF protection on link fetching and file-type checks by magic bytes.
+
+## How the RAG pipeline works
+
+```
+upload ─► ingest (Celery worker)                                 question
+            fetch ─► validate ─► parse ─► chunk ─► embed ─► store       │
+                                                                 condense follow-up
+                                                                        │
+            Postgres: chunks (pgvector HNSW + tsvector GIN) ◄── hybrid search ──► RRF ──► rerank
+                                                                        │
+                                                     best chunks within a token budget
+                                                                        │
+                                                 answer (streamed) ──► citations ──► saved
+```
+
+Details: [docs/RAG.md](docs/RAG.md).
+
+## Tech stack
+
+| Layer | Technologies |
+| --- | --- |
+| Frontend | Next.js 15, React, TypeScript, Tailwind CSS, shadcn/ui, Tiptap, Zustand, TanStack Query, react-pdf |
+| Collaboration | Yjs, Hocuspocus (live editing server) |
+| Auth | Better Auth (email, Google and GitHub sign-in), JWT (Ed25519) |
+| Backend | FastAPI, SQLAlchemy (async), Alembic, Celery, Server-Sent Events |
+| AI | LiteLLM (Groq for answers, Gemini for embeddings), LangGraph, Cohere Rerank (optional), Tavily web search, edge-tts |
+| Data | PostgreSQL + pgvector, Redis, S3-compatible storage (MinIO / Cloudflare R2) |
+| Parsing | PyMuPDF, python-docx, python-pptx, openpyxl, trafilatura, youtube-transcript-api, Docling (optional) |
+| Ops | Docker Compose, Caddy, GitHub Actions, Stripe, Langfuse, Sentry, Ragas |
+| Testing | pytest, Vitest, Playwright, ruff, mypy (strict) |
+
+## Roadmap status
+
+The full product spec is in [docs/SPEC.md](docs/SPEC.md) and technical decisions are in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 **Status: Phase 5 (AI extras).**
 
@@ -107,3 +156,7 @@ All configuration comes from environment variables. Every variable is documented
 - Playwright e2e against the Docker Compose stack, with `LLM_FAKE=true`
 
 On `main`, CI also builds the production Docker images.
+
+## Author
+
+**Arjun S Nair** · [GitHub](https://github.com/Arjun-SN04) · [LinkedIn](https://linkedin.com/in/arjun-s-nair-dev) · [Portfolio](https://arjunsn-portfolio.vercel.app)
