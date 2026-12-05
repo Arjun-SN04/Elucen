@@ -24,6 +24,10 @@ const googleScripts = googleDrive ? " https://accounts.google.com https://apis.g
 const googleFrames = googleDrive ? " https://docs.google.com https://accounts.google.com https://content.googleapis.com" : "";
 const googleConnect = googleDrive ? " https://accounts.google.com https://www.googleapis.com" : "";
 
+// Browser errors go to Sentry when NEXT_PUBLIC_SENTRY_DSN is set.
+const sentryDsn = process.env.NEXT_PUBLIC_SENTRY_DSN ?? "";
+const sentryConnect = sentryDsn ? ` ${new URL(sentryDsn).origin}` : "";
+
 const csp = [
   "default-src 'self'",
   // Next.js needs inline scripts for hydration; eval only in dev (React refresh).
@@ -33,7 +37,7 @@ const csp = [
   "font-src 'self' data:",
   // Audio overviews (and uploaded media) stream from object storage through presigned URLs.
   `media-src 'self' blob: ${storageOrigin}`,
-  `connect-src 'self' ${apiOrigin} ${storageOrigin}${collabOrigin ? ` ${collabOrigin}` : ""}${googleConnect}${isProd ? "" : " ws:"}`,
+  `connect-src 'self' ${apiOrigin} ${storageOrigin}${collabOrigin ? ` ${collabOrigin}` : ""}${googleConnect}${sentryConnect}${isProd ? "" : " ws:"}`,
   // pdf.js runs in a worker served from our own origin.
   "worker-src 'self' blob:",
   // Cited YouTube videos play in a privacy-enhanced embed.
