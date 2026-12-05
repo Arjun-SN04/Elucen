@@ -126,9 +126,9 @@ export function ConversationList({ workspaceId, activeId }: { workspaceId: strin
             {query.trim() ? `No chats match "${query.trim()}".` : "Your conversations appear here."}
           </p>
         ) : (
-          <ul className="grid gap-0.5">
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
             {items.map((c) => (
-              <li key={c.id} className="group relative">
+              <li key={c.id} className="group relative min-w-0">
                 {renaming === c.id ? (
                   <RenameInput workspaceId={workspaceId} conversation={c} onDone={() => setRenaming(null)} />
                 ) : (

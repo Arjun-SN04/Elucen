@@ -1,6 +1,6 @@
 "use client";
 
-import { PanelLeft } from "lucide-react";
+import { MessagesSquare } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { ConversationList } from "@/components/chat/conversation-list";
@@ -31,7 +31,7 @@ export function ChatLayout({ activeId, children }: { activeId?: string; children
           aria-label="Show conversations"
           onClick={() => setOpen(true)}
         >
-          <PanelLeft className="size-4" />
+          <MessagesSquare className="size-4" />
         </Button>
         {children}
       </div>

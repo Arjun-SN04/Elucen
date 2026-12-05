@@ -1,6 +1,7 @@
 "use client";
 
 import type { Citation } from "@elucen/api-client";
+import { useState } from "react";
 
 import { SourceIcon } from "@/components/sources/source-icon";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
@@ -61,12 +62,17 @@ export function openCitation(citation: Citation) {
 /** A small numbered pill. Hover shows the source and snippet; click opens the source viewer. */
 export function CitationPill({ citation }: { citation: Citation }) {
   const location = citationLocation(citation);
+  // Controlled, so opening the source closes the preview (it would float over the viewer).
+  const [open, setOpen] = useState(false);
   return (
-    <HoverCard openDelay={150} closeDelay={80}>
+    <HoverCard openDelay={150} closeDelay={80} open={open} onOpenChange={setOpen}>
       <HoverCardTrigger asChild>
         <button
           type="button"
-          onClick={() => openCitation(citation)}
+          onClick={() => {
+            setOpen(false);
+            openCitation(citation);
+          }}
           className="bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground focus-visible:ring-ring mx-0.5 inline-flex h-[1.15rem] min-w-[1.15rem] -translate-y-px items-center justify-center rounded-full px-1 align-middle text-[0.7rem] leading-none font-semibold tabular-nums transition-colors focus-visible:ring-2 focus-visible:outline-none"
           aria-label={`Source ${citation.marker}: ${citation.source_title}${location ? `, ${location}` : ""}`}
           data-testid="citation-pill"
