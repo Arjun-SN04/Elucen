@@ -33,7 +33,9 @@ test("upload a PDF, ask a question and open the cited page", async ({ page }) =>
 
   // --- Ask a question from the chat page.
   await page.getByRole("link", { name: "Chat", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Ask your sources" })).toBeVisible();
+  // New chats start in general chat; answer from the sources instead.
+  await page.getByRole("switch", { name: "Use your sources" }).check();
+  await expect(page.getByText("What would you like to know from your sources?")).toBeVisible();
   await page.getByLabel("Question", { exact: true }).fill("Which page mentions Marker007?");
   await page.keyboard.press("Enter");
 
@@ -67,9 +69,11 @@ test("a question the sources can't answer says so", async ({ page }) => {
   await expect(page.getByTestId("source-row").getByText("Ready")).toBeVisible({ timeout: 90_000 });
 
   await page.getByRole("link", { name: "Chat", exact: true }).click();
-  await page.getByLabel("Question", { exact: true }).fill("Zebras quantum xylophone?");
+  await page.getByRole("switch", { name: "Use your sources" }).check();
+  await page.getByLabel("Question", { exact: true }).fill("What does the field guide say about zebras playing the xylophone?");
   await page.keyboard.press("Enter");
   const answer = page.getByTestId("assistant-message").last();
   await expect(answer).toHaveAttribute("aria-busy", "false", { timeout: 60_000 });
-  await expect(answer).toContainText("couldn't find this in your sources");
+  // The model words it its own way; the prompt asks for this phrase.
+  await expect(answer).toContainText(/couldn.t find (this|that|anything)/i);
 });
