@@ -120,6 +120,8 @@ class Settings(BaseSettings):
     context_token_budget: int = Field(default=6000, ge=500)
 
     chat_rate_limit_per_minute: int = Field(default=20, ge=1)
+    # Requests per minute for each public API key.
+    api_rate_limit_per_minute: int = Field(default=60, ge=1)
 
     # Billing (Stripe). Off unless the secret key, webhook secret and at least one price are set.
     # Prices are the recurring Price ids of the Pro and Team plans (test-mode ids in development).

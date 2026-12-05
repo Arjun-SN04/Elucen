@@ -16,6 +16,7 @@ from app.core.security import JWKSVerifier, http_jwks_fetcher
 from app.db.session import create_engine, create_sessionmaker
 from app.llm.services import build_ai_services
 from app.routers import (
+    api_keys,
     billing,
     comments,
     conversations,
@@ -29,6 +30,7 @@ from app.routers import (
     page_ai,
     pages,
     public,
+    public_api,
     search,
     sources,
     studio,
@@ -110,6 +112,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         databases.router,
         studio.router,
         billing.router,
+        api_keys.router,
+        public_api.router,
         page_ai.router,
         search.router,
         public.router,

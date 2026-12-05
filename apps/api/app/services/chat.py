@@ -11,7 +11,7 @@ import asyncio
 import re
 import time
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -304,7 +304,7 @@ async def answer_stream(
     *,
     params: RetrievalParams,
     web_results: int = 5,
-) -> AsyncIterator[AnswerEvent]:
+) -> AsyncGenerator[AnswerEvent]:
     started = time.monotonic()
     usage: list[UsageEvent] = []
     try:
