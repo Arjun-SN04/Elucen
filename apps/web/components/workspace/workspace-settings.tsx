@@ -19,6 +19,7 @@ import {
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { IconPicker } from "@/components/workspace/icon-picker";
+import { ApiKeysSettings } from "@/components/workspace/api-keys-settings";
 import { PlanSummary } from "@/components/workspace/billing-settings";
 import { useCurrentWorkspace } from "@/components/workspace/workspace-context";
 import {
@@ -57,6 +58,7 @@ export function WorkspaceSettings() {
       <AnswerPreferences disabled={!canEdit} />
       <PlanSummary />
       <UsageOverview />
+      <ApiKeysSettings />
       <DangerZone />
     </div>
   );
