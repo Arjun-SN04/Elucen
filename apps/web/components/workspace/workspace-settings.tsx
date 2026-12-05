@@ -19,6 +19,7 @@ import {
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { IconPicker } from "@/components/workspace/icon-picker";
+import { PlanSummary } from "@/components/workspace/billing-settings";
 import { useCurrentWorkspace } from "@/components/workspace/workspace-context";
 import {
   AboutSettings,
@@ -54,6 +55,7 @@ export function WorkspaceSettings() {
         disabled={!canEdit}
       />
       <AnswerPreferences disabled={!canEdit} />
+      <PlanSummary />
       <UsageOverview />
       <DangerZone />
     </div>

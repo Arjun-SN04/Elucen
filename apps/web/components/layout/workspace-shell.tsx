@@ -79,6 +79,7 @@ function WorkspaceEvents({ workspaceId }: { workspaceId: string }) {
 const PAGE_NAMES: [suffix: string, label: string][] = [
   ["/pages", "Page"],
   ["/settings/members", "Members"],
+  ["/settings/billing", "Billing"],
   ["/settings", "Settings"],
   ["/account", "Account"],
   ["/sources", "Sources"],
