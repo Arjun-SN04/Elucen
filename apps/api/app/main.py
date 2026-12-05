@@ -18,6 +18,7 @@ from app.llm.services import build_ai_services
 from app.routers import (
     comments,
     conversations,
+    databases,
     health,
     internal,
     invitations,
@@ -102,6 +103,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         sources.router,
         conversations.router,
         pages.router,
+        databases.router,
         page_ai.router,
         search.router,
         public.router,

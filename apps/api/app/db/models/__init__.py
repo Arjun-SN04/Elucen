@@ -1,5 +1,6 @@
 from app.db.models.chat import Conversation, Feedback, Message, MessageRole
 from app.db.models.collab import Comment, Notification
+from app.db.models.database import DbProperty, DbRow, DbView
 from app.db.models.page import Favorite, Page, PageContent, PageLink, PageVersion
 from app.db.models.source import EMBEDDING_DIMENSIONS, Chunk, Source, SourceStatus, SourceType
 from app.db.models.usage import UsageEvent, UsageKind
@@ -10,6 +11,9 @@ __all__ = [
     "Chunk",
     "Comment",
     "Conversation",
+    "DbProperty",
+    "DbRow",
+    "DbView",
     "Favorite",
     "Feedback",
     "Invitation",

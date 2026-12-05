@@ -17,8 +17,10 @@ from app.core.deps import JobQueueDep, SessionDep, SettingsDep, get_verifier
 from app.core.errors import AppError, NotAuthenticated, NotFound
 from app.core.security import JWKSVerifier
 from app.db.models import Page, PageContent, Role
+from app.routers.databases import enqueue_refresh
 from app.routers.pages import INDEX_DELAY_SECONDS
 from app.schemas.common import ApiModel
+from app.services import db_ai
 from app.services import pages as pages_svc
 from app.services.page_access import is_visible
 from app.services.users import sync_profile
@@ -127,6 +129,8 @@ async def save_state(page_id: uuid.UUID, body: StateIn, session: SessionDep, job
         return
     await pages_svc.save_content(session, page, body.user_id, body.doc, yjs_state=state)
     source = await pages_svc.queue_index(session, page)
+    targets = await db_ai.refresh_targets(session, page)
     await session.commit()
     if source is not None:
         jobs.enqueue_ingest(source.id, delay_seconds=INDEX_DELAY_SECONDS)
+    enqueue_refresh(jobs, targets, page.id)

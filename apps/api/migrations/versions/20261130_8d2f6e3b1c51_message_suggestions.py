@@ -23,7 +23,9 @@ def upgrade() -> None:
     """Upgrade schema."""
     op.add_column(
         "messages",
-        sa.Column("suggestions", postgresql.JSONB(astext_type=sa.Text()), server_default="[]", nullable=False),
+        sa.Column(
+            "suggestions", postgresql.JSONB(astext_type=sa.Text()), server_default="[]", nullable=False
+        ),
     )
 
 

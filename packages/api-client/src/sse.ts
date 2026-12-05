@@ -34,6 +34,20 @@ export type WorkspaceEvent =
         title?: string;
         chunk_count?: number;
       };
+    }
+  | {
+      event: "database";
+      data: {
+        type: "database";
+        database_id: string;
+        property_id: string;
+        status: "running" | "done" | "failed";
+        done: number;
+        failed: number;
+        total: number;
+        row_id?: string;
+        value?: string | null;
+      };
     };
 
 export interface RawEvent {

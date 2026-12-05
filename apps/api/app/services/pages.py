@@ -59,7 +59,7 @@ async def list_pages(session: AsyncSession, workspace_id: uuid.UUID, viewer_id: 
     """Every page the viewer can see outside the trash, in sibling order (the client builds the tree)."""
     rows = await session.scalars(
         select(Page)
-        .where(Page.workspace_id == workspace_id, Page.archived_at.is_(None))
+        .where(Page.workspace_id == workspace_id, Page.archived_at.is_(None), Page.kind != "database_row")
         .order_by(Page.parent_id.nulls_first(), Page.position, Page.id)
     )
     return without_hidden(rows.all(), await hidden_page_ids(session, workspace_id, viewer_id))
@@ -105,7 +105,9 @@ async def create_page(
     doc: dict[str, Any] | None,
 ) -> Page:
     if parent_id is not None:
-        await get_page(session, workspace_id, parent_id, viewer_id=user_id)
+        parent = await get_page(session, workspace_id, parent_id, viewer_id=user_id)
+        if parent.kind == "database":
+            raise AppError("Add pages to a database as rows, from the database.", code="invalid_parent")
     position = key_between(await _last_sibling_position(session, workspace_id, parent_id), None)
     page = Page(
         workspace_id=workspace_id,
@@ -164,10 +166,14 @@ async def move_page(
 ) -> Page:
     """Move under `parent_id` (None = top level), between the siblings `after_id` (above) and
     `before_id` (below). With neither, the page goes last."""
+    if page.kind == "database_row" and parent_id != page.parent_id:
+        raise AppError("A database row stays in its database.", code="invalid_move")
     if parent_id is not None:
         if parent_id in await _descendant_ids(session, page.id):
             raise AppError("A page can't be moved inside itself.", code="invalid_move")
-        await get_page(session, page.workspace_id, parent_id, viewer_id=viewer_id)
+        parent = await get_page(session, page.workspace_id, parent_id, viewer_id=viewer_id)
+        if parent.kind == "database" and page.kind != "database_row":
+            raise AppError("Only rows go inside a database.", code="invalid_move")
 
     async def sibling_position(sibling_id: uuid.UUID | None) -> str | None:
         if sibling_id is None:

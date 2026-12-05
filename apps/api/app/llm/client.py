@@ -4,6 +4,7 @@ Fallback happens only before the first token is produced; once an answer has sta
 streaming, an error ends it (switching models mid-answer would produce a garbled reply).
 """
 
+import json
 import re
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
@@ -175,6 +176,45 @@ _STOP = frozenset(
 )
 
 
+_SCHEMA_LINE = re.compile(
+    r'^- "(?P<name>[^"]+)" \(id: (?P<id>[^,]+), type: (?P<type>\w+)(?:, options: (?P<options>.*))?\)$', re.M
+)
+
+
+def _fake_database_query(prompt: str) -> str:
+    """A crude stand-in for the model in "ask your database": option names and a few date
+    phrases found in the question become conditions."""
+    question = prompt.rsplit("Question:", 1)[-1].lower()
+    conditions: list[dict[str, Any]] = []
+    dates = []
+    for m in _SCHEMA_LINE.finditer(prompt):
+        if m["type"] == "select" and m["options"]:
+            for option in m["options"].split(", "):
+                if re.search(rf"\b{re.escape(option.lower())}\b", question):
+                    conditions.append({"property": m["id"], "op": "equals", "value": option})
+                    break
+        if m["type"] == "date":
+            dates.append(m["id"])
+    if dates:
+        for phrase, op, value in (
+            ("this week", "within", "this_week"),
+            ("next week", "within", "next_week"),
+            ("this month", "within", "this_month"),
+            ("overdue", "before", "today"),
+            ("today", "equals", "today"),
+        ):
+            if phrase in question:
+                conditions.append({"property": dates[0], "op": op, "value": value})
+                break
+    if not conditions:
+        return json.dumps(
+            {"filter": None, "sorts": [], "explanation": "Nothing in the question matches a property."}
+        )
+    return json.dumps(
+        {"filter": {"mode": "and", "conditions": conditions}, "sorts": [], "explanation": "Matching rows"}
+    )
+
+
 def _stem(word: str) -> str:
     # Crude stemming by truncation; words with digits (ids, years) are kept whole.
     return word if any(ch.isdigit() for ch in word) else word[:6]
@@ -208,6 +248,37 @@ class FakeChat:
             )
             first = page.split(".")[0].strip()
             return f"From this page: {first}." if first else "This page is empty."
+        if "one cell of an AI column" in system:
+            row = messages[-1].content.split("<row>", 1)[-1].split("</row>", 1)[0]
+            text = row.split("Page text:", 1)[-1] if "Page text:" in row else row
+            first = next((s.strip() for s in re.split(r"(?<=[.!?\n])\s+", text) if len(s.strip()) > 3), "")
+            return f"AI: {first[:160]}"
+        if "turn a question about a database into a filter" in system:
+            return _fake_database_query(messages[-1].content)
+        if "You design databases" in system:
+            topic = messages[-1].content.strip().rstrip(".")[:60] or "Tracker"
+            return json.dumps(
+                {
+                    "title": topic[:1].upper() + topic[1:],
+                    "properties": [
+                        {
+                            "name": "Status",
+                            "type": "select",
+                            "options": ["Not started", "In progress", "Done"],
+                        },
+                        {"name": "Priority", "type": "select", "options": ["High", "Medium", "Low"]},
+                        {"name": "Due", "type": "date"},
+                    ],
+                    "rows": [
+                        {"title": "Plan the work", "values": {"Status": "Done", "Priority": "High"}},
+                        {"title": "Do the work", "values": {"Status": "In progress", "Priority": "Medium"}},
+                    ],
+                    "views": [
+                        {"name": "Board", "type": "board", "group_by": "Status"},
+                        {"name": "Table", "type": "table"},
+                    ],
+                }
+            )
         if "live web search" in system:
             asked = messages[-1].content.lower()
             return "YES" if any(w in asked for w in ("latest", "today", "current", "news", "price")) else "NO"

@@ -12,6 +12,7 @@ from app.db.models.workspace import _pg_enum
 class UsageKind(enum.StrEnum):
     chat = "chat"
     embed = "embed"
+    ai_column = "ai_column"
 
 
 class UsageEvent(UUIDPrimaryKey, Timestamps, Base):

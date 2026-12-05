@@ -21,6 +21,7 @@ class PageOut(ApiModel):
     icon: str | None
     cover: str | None
     position: str
+    kind: Literal["page", "database", "database_row"]
     visibility: Literal["private", "workspace", "public"]
     created_by: str
     created_at: datetime

@@ -7,6 +7,7 @@ from fastapi import APIRouter, status
 from app.core.deps import EditorCtx, JobQueueDep, SessionDep, StorageDep, ViewerCtx
 from app.core.errors import NotFound
 from app.db.base import uuid7
+from app.routers.databases import enqueue_refresh
 from app.schemas.page import (
     AssetUploadIn,
     AssetUploadOut,
@@ -25,6 +26,7 @@ from app.schemas.page import (
     PageVersionDetail,
     PageVersionOut,
 )
+from app.services import db_ai
 from app.services import pages as svc
 
 router = APIRouter(prefix="/workspaces/{workspace_id}", tags=["pages"])
@@ -100,9 +102,11 @@ async def update_page(
         clear_cover="cover" in body.model_fields_set and not body.cover,
     )
     source = await svc.queue_index(session, page) if renamed else None
+    targets = await db_ai.refresh_targets(session, page) if renamed else []
     await session.commit()
     if source is not None:
         jobs.enqueue_ingest(source.id, delay_seconds=INDEX_DELAY_SECONDS)
+    enqueue_refresh(jobs, targets, page.id)
     return PageOut.build(page)
 
 
@@ -114,9 +118,11 @@ async def save_content(
     page = await svc.get_page(session, ctx.workspace.id, page_id, viewer_id=ctx.user.id)
     content = await svc.save_content(session, page, ctx.user.id, body.doc)
     source = await svc.queue_index(session, page)
+    targets = await db_ai.refresh_targets(session, page)
     await session.commit()
     if source is not None:
         jobs.enqueue_ingest(source.id, delay_seconds=INDEX_DELAY_SECONDS)
+    enqueue_refresh(jobs, targets, page.id)
     return PageContentOut(content_updated_at=content.updated_at)
 
 

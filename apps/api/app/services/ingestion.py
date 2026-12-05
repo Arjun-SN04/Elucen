@@ -31,7 +31,8 @@ from app.rag.parsing.text import decode_text, parse_text
 from app.rag.parsing.web import parse_url
 from app.rag.parsing.youtube import parse_youtube
 from app.rag.prompting import clean_summary, parse_questions, suggest_messages, summary_messages
-from app.rag.types import ParsedDocument, ParseError
+from app.rag.types import ParsedDocument, ParseError, Segment
+from app.services.databases import row_properties_text
 from app.services.page_text import parsed_document
 from app.storage.s3 import ObjectStorage
 
@@ -223,7 +224,10 @@ async def ingest(deps: IngestionDeps, source_id: uuid.UUID) -> None:
         elif source.type == SourceType.page:
             async with deps.sessionmaker() as session:
                 content = await session.get(PageContent, uuid.UUID(source.uri or ""))
+                properties = await row_properties_text(session, uuid.UUID(source.uri or ""))
             doc = parsed_document(source.title, content.doc_json if content else None)
+            if properties:  # a database row: its values are part of the page
+                doc.segments.insert(0, Segment(text=properties))
             # The title is part of what's embedded, so a rename counts as a change.
             content_hash = hashlib.sha256(
                 (source.title + "\n" + " ".join(s.text for s in doc.segments)).encode()
