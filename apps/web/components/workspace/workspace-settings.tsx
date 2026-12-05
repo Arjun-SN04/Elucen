@@ -84,7 +84,7 @@ function GeneralSettings({ disabled }: { disabled: boolean }) {
 
   return (
     <Card>
-      <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="flex flex-col gap-(--card-spacing)">
         <CardHeader>
           <CardTitle className="text-base">General</CardTitle>
           <CardDescription>
@@ -118,7 +118,7 @@ function GeneralSettings({ disabled }: { disabled: boolean }) {
           </FieldGroup>
         </CardContent>
         {!disabled && (
-          <CardFooter className="mt-6 justify-end">
+          <CardFooter className="mt-2 justify-end">
             <Button type="submit" disabled={isSubmitting || !isDirty}>
               {isSubmitting ? "Saving…" : "Save changes"}
             </Button>

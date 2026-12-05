@@ -169,7 +169,7 @@ export function SourceDetail({ sourceId }: { sourceId: string }) {
 
       {ready && (s.summary || canEdit) && (
         <Card className="bg-muted/30">
-          <CardContent className="flex gap-3 pt-6">
+          <CardContent className="flex gap-3">
             <Sparkles className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
             <div className="grid min-w-0 flex-1 gap-2">
               {s.summary ? (
@@ -194,7 +194,7 @@ export function SourceDetail({ sourceId }: { sourceId: string }) {
       )}
 
       <Card>
-        <CardContent className="pt-6">
+        <CardContent>
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <Meta label="Type" value={sourceTypeLabel(s.type)} />
             {s.page_count ? <Meta label="Pages" value={s.page_count} /> : null}

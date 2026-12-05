@@ -40,14 +40,14 @@ function ProfileCard({ name, email, image }: { name: string; email: string; imag
 
   return (
     <Card>
-      <form onSubmit={form.handleSubmit(save)} noValidate>
+      <form onSubmit={form.handleSubmit(save)} noValidate className="flex flex-col gap-(--card-spacing)">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <UserRound className="size-4" aria-hidden /> Profile
           </CardTitle>
           <CardDescription>How you appear to people in your workspaces.</CardDescription>
         </CardHeader>
-        <CardContent className="pt-6">
+        <CardContent>
           <div className="mb-6 flex items-center gap-3">
             <UserAvatar name={form.watch("name") || name} email={email} image={image} className="size-12" />
             <div className="min-w-0">
@@ -68,7 +68,7 @@ function ProfileCard({ name, email, image }: { name: string; email: string; imag
             </Field>
           </FieldGroup>
         </CardContent>
-        <CardFooter className="mt-6 justify-end">
+        <CardFooter className="mt-2 justify-end">
           <Button type="submit" disabled={isSubmitting || !isDirty}>
             {isSubmitting ? "Saving…" : "Save"}
           </Button>
@@ -103,7 +103,7 @@ function PasswordCard() {
 
   return (
     <Card>
-      <form onSubmit={form.handleSubmit(save)} noValidate>
+      <form onSubmit={form.handleSubmit(save)} noValidate className="flex flex-col gap-(--card-spacing)">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <KeyRound className="size-4" aria-hidden /> Password
@@ -116,7 +116,7 @@ function PasswordCard() {
             .
           </CardDescription>
         </CardHeader>
-        <CardContent className="pt-6">
+        <CardContent>
           <FieldGroup>
             {errors.root?.message && (
               <Alert variant="destructive">
@@ -151,7 +151,7 @@ function PasswordCard() {
             />
           </FieldGroup>
         </CardContent>
-        <CardFooter className="mt-6 justify-end">
+        <CardFooter className="mt-2 justify-end">
           <Button type="submit" disabled={isSubmitting}>
             {isSubmitting ? "Changing…" : "Change password"}
           </Button>
