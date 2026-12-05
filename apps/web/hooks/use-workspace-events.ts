@@ -6,6 +6,7 @@ import { useEffect } from "react";
 
 import { dbKeys, patchRowCaches, type Database } from "@/hooks/use-databases";
 import { patchSourceCaches, sourceKeys } from "@/hooks/use-sources";
+import { insightKeys } from "@/hooks/use-insights";
 import { addStep, patchRun, studioKeys } from "@/hooks/use-studio";
 import { API_URL, getApiToken } from "@/lib/api";
 
@@ -78,6 +79,13 @@ export function useWorkspaceEvents(workspaceId: string): void {
               // The report is a new page in the sidebar.
               if (e.result_page_id) void qc.invalidateQueries({ queryKey: ["workspaces", workspaceId, "pages"] });
             }
+            continue;
+          }
+          if (message.event === "eval") {
+            const e = message.data;
+            void qc.invalidateQueries({ queryKey: insightKeys.runs(workspaceId, e.set_id) });
+            void qc.invalidateQueries({ queryKey: insightKeys.run(workspaceId, e.run_id) });
+            if (e.status === "done" || e.status === "failed") void qc.invalidateQueries({ queryKey: insightKeys.sets(workspaceId) });
             continue;
           }
           if (message.event === "studio") {

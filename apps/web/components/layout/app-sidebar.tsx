@@ -1,6 +1,16 @@
 "use client";
 
-import { GraduationCap, Home, Library, MessageSquare, Settings, Telescope, Users } from "lucide-react";
+import {
+  BarChart3,
+  FlaskConical,
+  GraduationCap,
+  Home,
+  Library,
+  MessageSquare,
+  Settings,
+  Telescope,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -21,6 +31,7 @@ import {
   SidebarRail,
 } from "@/components/ui/sidebar";
 import { useCurrentWorkspace } from "@/components/workspace/workspace-context";
+import { atLeast } from "@/lib/roles";
 
 export function AppSidebar() {
   const workspace = useCurrentWorkspace();
@@ -32,6 +43,12 @@ export function AppSidebar() {
     { href: `${base}/sources`, label: "Sources", icon: Library, exact: false },
     { href: `${base}/research`, label: "Research", icon: Telescope, exact: false },
     { href: `${base}/studio`, label: "Studio", icon: GraduationCap, exact: false },
+    ...(atLeast(workspace.role, "admin")
+      ? [
+          { href: `${base}/analytics`, label: "Analytics", icon: BarChart3, exact: false },
+          { href: `${base}/evals`, label: "Evals", icon: FlaskConical, exact: false },
+        ]
+      : []),
     { href: `${base}/settings/members`, label: "Members", icon: Users, exact: false },
     { href: `${base}/settings`, label: "Settings", icon: Settings, exact: true },
   ];

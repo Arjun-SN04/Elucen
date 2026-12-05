@@ -64,6 +64,10 @@ export type WorkspaceEvent =
   | {
       event: "studio";
       data: { type: "studio"; kind: "audio" | "study"; id: string; status: string };
+    }
+  | {
+      event: "eval";
+      data: { type: "eval"; run_id: string; set_id: string; status: string; cases_done: number };
     };
 
 export interface RawEvent {

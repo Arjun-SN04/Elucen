@@ -86,6 +86,8 @@ const PAGE_NAMES: [suffix: string, label: string][] = [
   ["/chat", "Chat"],
   ["/research", "Research"],
   ["/studio", "Studio"],
+  ["/analytics", "Analytics"],
+  ["/evals", "Evals"],
 ];
 
 /** "Workspace › Page" in the top bar; the workspace name links back to the workspace home. */
