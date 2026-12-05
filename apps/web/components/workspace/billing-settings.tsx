@@ -23,7 +23,9 @@ const PLAN_INFO: Record<PlanName, { name: string; blurb: string }> = {
 const num = (n: number) => n.toLocaleString();
 
 function storage(mb: number): string {
-  return mb >= 1000 ? `${(mb / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} GB` : `${num(Math.round(mb))} MB`;
+  if (mb >= 1000) return `${(mb / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} GB`;
+  if (mb > 0 && mb < 1) return `${Math.max(1, Math.round(mb * 1024))} KB`;
+  return `${num(Math.round(mb))} MB`;
 }
 
 function Meter({ label, used, max, format = num }: { label: string; used: number; max: number; format?: (n: number) => string }) {

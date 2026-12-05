@@ -120,7 +120,7 @@ export function AnalyticsView() {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Stat label="Questions" value={num(a.questions)} hint={`in ${num(a.conversations)} conversations`} />
+            <Stat label="Questions" value={num(a.questions)} hint={`in ${num(a.conversations)} ${a.conversations === 1 ? "conversation" : "conversations"}`} />
             <Stat label="People asking" value={num(a.askers)} />
             <Stat
               label="Rated helpful"

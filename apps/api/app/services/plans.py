@@ -130,7 +130,7 @@ async def seat_count(session: AsyncSession, workspace_id: uuid.UUID) -> int:
 async def usage(session: AsyncSession, workspace: Workspace) -> Usage:
     return Usage(
         sources=await source_count(session, workspace.id),
-        storage_mb=round(await storage_bytes(session, workspace.id) / MB, 1),
+        storage_mb=round(await storage_bytes(session, workspace.id) / MB, 3),
         monthly_ai_tokens=await monthly_ai_tokens(session, workspace.id),
         members=await seat_count(session, workspace.id),
     )
