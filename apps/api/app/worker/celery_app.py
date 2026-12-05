@@ -34,6 +34,7 @@ celery_app = Celery(
         "app.worker.tasks.email",
         "app.worker.tasks.ai_column",
         "app.worker.tasks.studio",
+        "app.worker.tasks.evals",
     ],
 )
 celery_app.conf.update(

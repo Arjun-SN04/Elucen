@@ -15,6 +15,7 @@ class UsageKind(enum.StrEnum):
     ai_column = "ai_column"
     agent = "agent"
     tts = "tts"
+    eval = "eval"
 
 
 class UsageEvent(UUIDPrimaryKey, Timestamps, Base):

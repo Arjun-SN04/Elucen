@@ -15,7 +15,9 @@ from app.core.events import RedisEventBus
 from app.core.jobs import CeleryJobQueue
 from app.db.session import create_engine, create_sessionmaker
 from app.llm.services import build_ai_services, build_media_services, build_tts
+from app.rag.retrieval import RetrievalParams
 from app.services.db_ai import FillDeps
+from app.services.evals import EvalDeps, FakeScorer, RagasScorer, Scorer
 from app.services.ingestion import IngestionDeps
 from app.services.research import ResearchDeps, ResearchLimits
 from app.services.studio import StudioDeps
@@ -99,6 +101,32 @@ async def studio_deps(settings: Settings) -> AsyncIterator[StudioDeps]:
             events=RedisEventBus(redis),
             storage=S3Storage(settings),
             tts=build_tts(settings),
+        )
+    finally:
+        await redis.aclose()
+        await engine.dispose()
+
+
+@asynccontextmanager
+async def eval_deps(settings: Settings) -> AsyncIterator[EvalDeps]:
+    engine = create_engine(settings, task_scoped=True)
+    redis = aioredis.from_url(settings.redis_url, health_check_interval=30, socket_keepalive=True)
+    ai = build_ai_services(settings)
+    scorer: Scorer = FakeScorer() if settings.llm_fake else RagasScorer(ai.chat, ai.embedder)
+    try:
+        yield EvalDeps(
+            sessionmaker=create_sessionmaker(engine),
+            chat=ai.chat,
+            embedder=ai.embedder,
+            reranker=ai.reranker,
+            events=RedisEventBus(redis),
+            scorer=scorer,
+            params=RetrievalParams(
+                candidates=settings.retrieval_candidates,
+                rerank_top_n=settings.rerank_top_n,
+                max_chunks=settings.context_chunks,
+                token_budget=settings.context_token_budget,
+            ),
         )
     finally:
         await redis.aclose()

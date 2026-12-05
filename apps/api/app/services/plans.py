@@ -1,9 +1,9 @@
 """Plan limits, enforced in the API from the database and `usage_events`.
 
 AI tokens are counted per calendar month (UTC) over the features that call chat models: chat,
-page AI and database questions (`chat`), the research agent (`agent`) and AI columns
-(`ai_column`). Embeddings, speech-to-text and text-to-speech are cheap or counted in other
-units, so they don't use the token allowance.
+page AI and database questions (`chat`), the research agent (`agent`), AI columns (`ai_column`)
+and answer-quality evaluation runs (`eval`). Embeddings, speech-to-text and text-to-speech are
+cheap or counted in other units, so they don't use the token allowance.
 """
 
 import uuid
@@ -26,7 +26,7 @@ from app.db.models import (
     WorkspaceMember,
 )
 
-AI_KINDS = (UsageKind.chat, UsageKind.agent, UsageKind.ai_column)
+AI_KINDS = (UsageKind.chat, UsageKind.agent, UsageKind.ai_column, UsageKind.eval)
 MB = 1024 * 1024
 
 

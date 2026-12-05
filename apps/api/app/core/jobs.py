@@ -24,6 +24,8 @@ class JobQueue(Protocol):
 
     def enqueue_study(self, set_id: uuid.UUID, count: int) -> None: ...
 
+    def enqueue_eval(self, run_id: uuid.UUID) -> None: ...
+
 
 class CeleryJobQueue:
     def enqueue_ingest(self, source_id: uuid.UUID, *, delay_seconds: int = 0) -> None:
@@ -61,6 +63,11 @@ class CeleryJobQueue:
 
         make_study_set.delay(str(set_id), count)
 
+    def enqueue_eval(self, run_id: uuid.UUID) -> None:
+        from app.worker.tasks.evals import run_eval
+
+        run_eval.delay(str(run_id))
+
 
 @dataclass(frozen=True)
 class AIFillJob:
@@ -77,6 +84,7 @@ class RecordingJobQueue:
         self.research: list[uuid.UUID] = []
         self.audio: list[uuid.UUID] = []
         self.study: list[tuple[uuid.UUID, int]] = []
+        self.evals: list[uuid.UUID] = []
 
     def enqueue_research(self, run_id: uuid.UUID) -> None:
         self.research.append(run_id)
@@ -86,6 +94,9 @@ class RecordingJobQueue:
 
     def enqueue_study(self, set_id: uuid.UUID, count: int) -> None:
         self.study.append((set_id, count))
+
+    def enqueue_eval(self, run_id: uuid.UUID) -> None:
+        self.evals.append(run_id)
 
     def enqueue_ai_fill(
         self,
