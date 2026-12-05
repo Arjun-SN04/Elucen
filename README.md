@@ -4,13 +4,14 @@ An AI knowledge workspace: bring your sources together and get answers you can v
 
 The full product spec is in [docs/SPEC.md](docs/SPEC.md), technical decisions are in [docs/DECISIONS.md](docs/DECISIONS.md), and the RAG pipeline is described in [docs/RAG.md](docs/RAG.md).
 
-**Status: Phase 4 (databases).**
+**Status: Phase 5 (AI extras).**
 
 - **Phase 0:** accounts, workspaces, members, roles and invitations.
 - **Phase 1:** sources (PDF, DOCX, TXT, Markdown, web pages, YouTube) with live processing progress; chat with streamed answers that cite the exact page or timestamp; a source viewer that opens at the citation.
 - **Phase 2:** pages with a block editor, AI inside pages, Ctrl/Cmd+K search, and more source types (audio and video, scanned PDFs, PowerPoint, Excel, CSV, EPUB).
 - **Phase 3:** several people editing one page live (cursors and avatars), comments with @mentions and in-app notifications, version history with a diff view and a snapshot before every AI edit, page sharing (only me, workspace, or a public read-only link), Google Drive import, and optional Docling for complex PDFs.
 - **Phase 4:** databases whose rows are pages, with typed properties; table, board and calendar views; filters and sorts; AI columns that fill themselves with live progress; "Ask your database" in plain words; and templates or a database designed from a description.
+- **Phase 5:** a research agent that plans, searches your sources and the web, drafts, checks its draft and saves a cited report page, with a live step timeline; two-host audio overviews with a synced transcript; flashcards and quizzes that cite their sources, with practice scores.
 
 ## Repository layout
 
