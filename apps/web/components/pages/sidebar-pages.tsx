@@ -145,7 +145,7 @@ export function SidebarPages() {
     const open = expanded.has(node.id);
     const spot = drop?.id === node.id ? drop.where : null;
     return (
-      <li key={node.id} role="treeitem" aria-expanded={node.children.length ? open : undefined} aria-selected={activeId === node.id}>
+      <li key={node.id} className="min-w-0" role="treeitem" aria-expanded={node.children.length ? open : undefined} aria-selected={activeId === node.id}>
         <div
           draggable={canEdit}
           onDragStart={(e) => {
@@ -314,7 +314,7 @@ export function SidebarPages() {
               <Plus className="size-3.5" /> {canEdit ? "Add a page" : "No pages yet"}
             </button>
           ) : (
-            <ul role="tree" aria-label="Pages" className="grid gap-px">
+            <ul role="tree" aria-label="Pages" className="grid grid-cols-[minmax(0,1fr)] gap-px">
               {tree.map((n) => renderNode(n, 0))}
             </ul>
           )}

@@ -99,7 +99,9 @@ function WorkspaceBreadcrumb({ workspaceId, name }: { workspaceId: string; name:
   const pageId = /^\/pages\/([0-9a-f-]{36})/.exec(rest)?.[1];
   const pageTitle = pageId ? pages.data?.find((p) => p.id === pageId)?.title : undefined;
   const page = pageId
-    ? pageTitle?.trim() || "Untitled"
+    ? pageTitle === undefined
+      ? "Page"
+      : pageTitle.trim() || "Untitled"
     : PAGE_NAMES.find(([suffix]) => rest === suffix || rest.startsWith(`${suffix}/`))?.[1];
   return (
     <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">

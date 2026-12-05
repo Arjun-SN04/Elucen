@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { NotFoundState } from "@/components/layout/full-page-state";
 import { ConfirmDeleteSource } from "@/components/sources/confirm-delete-source";
 import { EditSourceDialog, TagPill } from "@/components/sources/edit-source-dialog";
 import { SourceIcon, SourceStatus, sourceTypeLabel } from "@/components/sources/source-icon";
@@ -74,13 +75,7 @@ export function SourceDetail({ sourceId }: { sourceId: string }) {
   }
   if (source.error || !source.data) {
     return (
-      <div className="mx-auto grid max-w-4xl gap-4 p-6 md:p-10">
-        <p className="font-medium">Source not found</p>
-        <p className="text-muted-foreground text-sm">It may have been deleted.</p>
-        <Button asChild variant="outline" className="w-fit">
-          <Link href={back}>Back to sources</Link>
-        </Button>
-      </div>
+      <NotFoundState title="Source not found" href={back} back="Back to sources" />
     );
   }
 

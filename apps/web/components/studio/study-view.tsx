@@ -12,6 +12,7 @@ import { SourceIcon } from "@/components/sources/source-icon";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
+import { NotFoundState } from "@/components/layout/full-page-state";
 import { useCurrentWorkspace } from "@/components/workspace/workspace-context";
 import { useStudyActions, useStudySet, type StudyDetail, type StudyItem } from "@/hooks/use-studio";
 import { cn } from "@/lib/utils";
@@ -52,7 +53,7 @@ export function StudyView({ setId }: { setId: string }) {
       </div>
     );
   }
-  if (!data) return <p className="text-muted-foreground p-10 text-sm">This set couldn&apos;t be loaded.</p>;
+  if (!data) return <NotFoundState title="Study set not found" href={`/w/${workspace.id}/studio`} back="Back to Studio" />;
   const quiz = data.type === "quiz";
   const Icon = quiz ? ListChecks : Layers;
 

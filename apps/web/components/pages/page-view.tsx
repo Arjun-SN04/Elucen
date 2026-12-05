@@ -409,6 +409,8 @@ export function PageView({ pageId, addons }: { pageId: string; addons?: EditorAd
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
+                // Move focus now, not on the next frame, so the next keystroke lands in the body.
+                editor?.view.focus();
                 editor?.commands.focus("start");
               }
             }}

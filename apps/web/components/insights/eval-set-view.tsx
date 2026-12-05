@@ -190,9 +190,11 @@ function RunResults({ run, baseline }: { run: EvalRun; baseline?: EvalRun }) {
       <CardHeader>
         <CardTitle className="text-base">{run.label || "Run"} results</CardTitle>
         <CardDescription>
-          {baseline
-            ? `Compared with ${baseline.label || "the earlier run"}: changes show as + or − next to each score.`
-            : "Pick another finished run's Compare button to see what changed."}
+          {run.status === "queued" || run.status === "running"
+            ? "Results appear here as each question is answered and scored."
+            : baseline
+              ? `Compared with ${baseline.label || "the earlier run"}: changes show as + or − next to each score.`
+              : "After changing sources or settings, run it again and use Compare to see what changed."}
           {run.error && ` ${run.error}`}
         </CardDescription>
       </CardHeader>

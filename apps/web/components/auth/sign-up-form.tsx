@@ -84,7 +84,11 @@ export function SignUpForm({
           <Field data-invalid={!!errors.password}>
             <FieldLabel htmlFor="password">Password</FieldLabel>
             <PasswordInput id="password" autoComplete="new-password" aria-invalid={!!errors.password} {...form.register("password")} />
-            {password ? <PasswordStrengthMeter password={password} /> : <p className="text-muted-foreground text-xs">At least 8 characters.</p>}
+            {password ? (
+              <PasswordStrengthMeter password={password} />
+            ) : (
+              !errors.password && <p className="text-muted-foreground text-xs">At least 8 characters.</p>
+            )}
             <FieldError errors={[errors.password]} />
           </Field>
           <Button type="submit" disabled={isSubmitting} className="w-full">

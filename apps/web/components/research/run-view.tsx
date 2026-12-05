@@ -24,6 +24,7 @@ import { RunStatusBadge } from "@/components/research/run-status";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
+import { NotFoundState } from "@/components/layout/full-page-state";
 import { useCurrentWorkspace } from "@/components/workspace/workspace-context";
 import { isActive, useRun, useRunActions, type Step } from "@/hooks/use-studio";
 import { useMe } from "@/hooks/use-workspaces";
@@ -66,7 +67,7 @@ export function RunView({ runId }: { runId: string }) {
       </div>
     );
   }
-  if (!query.data) return <p className="text-muted-foreground p-10 text-sm">This run couldn&apos;t be loaded.</p>;
+  if (!query.data) return <NotFoundState title="Research run not found" href={`/w/${workspace.id}/research`} back="Back to research" />;
 
   const { run, steps, limits } = query.data;
   const canManage = run.created_by === me.data?.user.id || atLeast(workspace.role, "admin");
@@ -229,6 +230,8 @@ function StepItem({ step, last }: { step: Step; last: boolean }) {
   const queries = list<{ query: string; tool: string }>(p.queries);
   const outline = list<string>(p.outline);
   const tool = step.type === "tool_call";
+  // A step that hit a problem (e.g. a page that wouldn't load) the agent worked around.
+  const problem = !tool && Boolean(p.error);
 
   return (
     <li className="relative flex gap-3 pb-4">
@@ -237,12 +240,13 @@ function StepItem({ step, last }: { step: Step; last: boolean }) {
         className={cn(
           "bg-background relative grid size-7 shrink-0 place-items-center rounded-full border",
           step.type === "final" && "bg-primary text-primary-foreground border-primary",
+          problem && "border-amber-500/40 text-amber-600 dark:text-amber-400",
         )}
       >
         <Icon className="size-3.5" aria-hidden />
       </span>
       <div className="min-w-0 flex-1 pt-1">
-        <p className={cn("text-sm", tool ? "text-muted-foreground" : "font-medium")}>{title}</p>
+        <p className={cn("text-sm", tool ? "text-muted-foreground" : problem ? "text-amber-700 dark:text-amber-400" : "font-medium")}>{title}</p>
         {queries.length > 0 && (
           <ul className="mt-2 grid gap-1">
             {queries.map((q, i) => (

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { RunStatusBadge } from "@/components/research/run-status";
 import { Skeleton } from "@/components/ui/skeleton";
+import { NotFoundState } from "@/components/layout/full-page-state";
 import { useCurrentWorkspace } from "@/components/workspace/workspace-context";
 import { useAudioOverview, type ScriptLine } from "@/hooks/use-studio";
 import { cn } from "@/lib/utils";
@@ -68,7 +69,7 @@ export function AudioView({ overviewId }: { overviewId: string }) {
       </div>
     );
   }
-  if (!data) return <p className="text-muted-foreground p-10 text-sm">This audio overview couldn&apos;t be loaded.</p>;
+  if (!data) return <NotFoundState title="Audio overview not found" href={`/w/${workspace.id}/studio`} back="Back to Studio" />;
 
   function seek(line: ScriptLine) {
     const el = audio.current;

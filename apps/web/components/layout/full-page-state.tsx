@@ -1,4 +1,5 @@
-import { Loader2 } from "lucide-react";
+import { Loader2, SearchX } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,22 @@ export function FullPageError({
         )}
         {action}
       </div>
+    </div>
+  );
+}
+
+/** "Not found" inside the workspace shell: a deleted or mistyped item, with a way back. */
+export function NotFoundState({ title, description, href, back }: { title: string; description?: string; href: string; back: string }) {
+  return (
+    <div className="mx-auto grid max-w-md place-items-center gap-3 px-6 py-24 text-center">
+      <SearchX className="text-muted-foreground size-8" aria-hidden />
+      <div className="grid gap-1">
+        <h1 className="font-medium">{title}</h1>
+        <p className="text-muted-foreground text-sm">{description ?? "It may have been deleted, or the link is wrong."}</p>
+      </div>
+      <Button asChild variant="outline">
+        <Link href={href}>{back}</Link>
+      </Button>
     </div>
   );
 }
