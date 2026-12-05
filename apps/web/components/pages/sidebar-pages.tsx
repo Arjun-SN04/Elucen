@@ -1,11 +1,22 @@
 "use client";
 
-import { ChevronRight, FilePlus2, LayoutTemplate, MoreHorizontal, Plus, Star, Trash2, Undo2 } from "lucide-react";
+import {
+  ChevronRight,
+  FilePlus2,
+  LayoutTemplate,
+  MoreHorizontal,
+  Plus,
+  Star,
+  Table2,
+  Trash2,
+  Undo2,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useState, type DragEvent } from "react";
 import { toast } from "sonner";
 
+import { NewDatabaseDialog } from "@/components/database/new-database-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -67,6 +78,7 @@ export function SidebarPages() {
   const [dragging, setDragging] = useState<string | null>(null);
   const [drop, setDrop] = useState<DropSpot>(null);
   const [trashOpen, setTrashOpen] = useState(false);
+  const [databaseFor, setDatabaseFor] = useState<{ parentId: string | null } | null>(null);
   const tree = useMemo(() => buildTree(pages.data ?? []), [pages.data]);
   const byId = useMemo(() => new Map((pages.data ?? []).map((p) => [p.id, p])), [pages.data]);
   const activeId = pathname.match(/\/pages\/([^/]+)/)?.[1];
@@ -149,7 +161,9 @@ export function SidebarPages() {
             e.preventDefault();
             const rect = e.currentTarget.getBoundingClientRect();
             const y = (e.clientY - rect.top) / rect.height;
-            setDrop({ id: node.id, where: y < 0.28 ? "before" : y > 0.72 ? "after" : "inside" });
+            // Only rows go inside a database.
+            const inside = node.kind === "database" ? (y < 0.5 ? "before" : "after") : "inside";
+            setDrop({ id: node.id, where: y < 0.28 ? "before" : y > 0.72 ? "after" : inside });
           }}
           onDragLeave={() => setDrop((d) => (d?.id === node.id ? null : d))}
           onDrop={(e) => {
@@ -187,15 +201,17 @@ export function SidebarPages() {
           </Link>
           {canEdit && (
             <span className="flex opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100">
-              <PageRowMenu workspaceId={workspace.id} node={node} />
-              <button
-                type="button"
-                onClick={() => void newPage(node.id)}
-                className="text-muted-foreground hover:bg-sidebar-border/60 grid size-5 place-items-center rounded"
-                aria-label={`Add a page inside ${node.title || "Untitled"}`}
-              >
-                <Plus className="size-3.5" />
-              </button>
+              <PageRowMenu workspaceId={workspace.id} node={node} onNewDatabase={() => setDatabaseFor({ parentId: node.id })} />
+              {node.kind !== "database" && (
+                <button
+                  type="button"
+                  onClick={() => void newPage(node.id)}
+                  className="text-muted-foreground hover:bg-sidebar-border/60 grid size-5 place-items-center rounded"
+                  aria-label={`Add a page inside ${node.title || "Untitled"}`}
+                >
+                  <Plus className="size-3.5" />
+                </button>
+              )}
             </span>
           )}
         </div>
@@ -268,6 +284,9 @@ export function SidebarPages() {
               <DropdownMenuItem onSelect={() => void newPage(null)}>
                 <FilePlus2 className="size-4" /> Blank page
               </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setDatabaseFor({ parentId: null })}>
+                <Table2 className="size-4" /> Database
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuLabel className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
                 <LayoutTemplate className="size-3.5" /> Templates
@@ -310,11 +329,21 @@ export function SidebarPages() {
       </SidebarGroup>
 
       <TrashDialog open={trashOpen} onOpenChange={setTrashOpen} canEdit={canEdit} />
+      <NewDatabaseDialog
+        workspaceId={workspace.id}
+        parentId={databaseFor?.parentId ?? null}
+        open={databaseFor !== null}
+        onOpenChange={(open) => {
+          if (open) return;
+          if (databaseFor?.parentId) setExpanded((s) => new Set(s).add(databaseFor.parentId!));
+          setDatabaseFor(null);
+        }}
+      />
     </>
   );
 }
 
-function PageRowMenu({ workspaceId, node }: { workspaceId: string; node: PageNode }) {
+function PageRowMenu({ workspaceId, node, onNewDatabase }: { workspaceId: string; node: PageNode; onNewDatabase: () => void }) {
   const router = useRouter();
   const pathname = usePathname();
   const trash = useTrashPage(workspaceId);
@@ -336,6 +365,11 @@ function PageRowMenu({ workspaceId, node }: { workspaceId: string; node: PageNod
         <DropdownMenuItem onSelect={() => toggle.mutate({ type: "page", id: node.id, on: !isFav })}>
           <Star className="size-4" /> {isFav ? "Remove from favourites" : "Add to favourites"}
         </DropdownMenuItem>
+        {node.kind === "page" && (
+          <DropdownMenuItem onSelect={onNewDatabase}>
+            <Table2 className="size-4" /> Add a database inside
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem
           variant="destructive"
           onSelect={() =>

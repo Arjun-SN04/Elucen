@@ -21,6 +21,8 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { beginThread, CommentsPanel, type PendingThread } from "@/components/comments/comments-panel";
+import { DatabaseView } from "@/components/database/database-view";
+import { RowProperties } from "@/components/database/row-properties";
 import { PageEditor, type SaveState } from "@/components/editor/page-editor";
 import { IconPicker } from "@/components/pages/icon-picker";
 import { COVER_GRADIENTS, PageCover } from "@/components/pages/page-cover";
@@ -108,7 +110,9 @@ export function PageView({ pageId, addons }: { pageId: string; addons?: EditorAd
   const titleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const session = useSession();
   const me = session.data?.user;
-  const live = useCollab(pageId, Boolean(COLLAB_URL));
+  const isDatabase = page.data?.kind === "database";
+  // A database page has no body to co-edit: its rows are edited through the API.
+  const live = useCollab(pageId, Boolean(COLLAB_URL) && Boolean(page.data) && !isDatabase);
   const [liveTimedOut, setLiveTimedOut] = useState(false);
   const comments = useComments(workspace.id, pageId);
   const searchParams = useSearchParams();
@@ -340,7 +344,7 @@ export function PageView({ pageId, addons }: { pageId: string; addons?: EditorAd
         </div>
       )}
 
-      <article className="mx-auto w-full max-w-3xl px-6 pb-10 md:px-12">
+      <article className={cn("mx-auto w-full px-6 pb-10 md:px-12", isDatabase ? "max-w-6xl" : "max-w-3xl")}>
         <div className={cn("group/head", data.cover ? "-mt-8" : "pt-16")}>
           {data.icon &&
             (editable ? (
@@ -424,8 +428,14 @@ export function PageView({ pageId, addons }: { pageId: string; addons?: EditorAd
           </div>
         )}
 
+        {data.kind === "database_row" && data.parent_id && (
+          <RowProperties workspaceId={workspace.id} databaseId={data.parent_id} rowId={pageId} editable={editable} />
+        )}
+
         <div className="mt-6">
-          {waitingForLive ? (
+          {isDatabase ? (
+            <DatabaseView workspaceId={workspace.id} databaseId={pageId} editable={editable} />
+          ) : waitingForLive ? (
             <div className="bg-muted/40 h-40 animate-pulse rounded-lg" aria-label="Loading the page" />
           ) : (
             <PageEditor

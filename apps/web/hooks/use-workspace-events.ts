@@ -4,6 +4,7 @@ import { openStream, StreamError, type WorkspaceEvent } from "@elucen/api-client
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
+import { dbKeys, patchRowCaches, type Database } from "@/hooks/use-databases";
 import { patchSourceCaches, sourceKeys } from "@/hooks/use-sources";
 import { API_URL, getApiToken } from "@/lib/api";
 
@@ -35,6 +36,30 @@ export function useWorkspaceEvents(workspaceId: string): void {
             attempt = 0;
             // Catch up on anything that changed while disconnected.
             void qc.invalidateQueries({ queryKey: sourceKeys.list(workspaceId) });
+            continue;
+          }
+          if (message.event === "database") {
+            const e = message.data;
+            // An AI cell was filled: show it now; refetch the column's progress.
+            if (e.row_id && e.value !== undefined) {
+              patchRowCaches(qc, workspaceId, e.database_id, e.row_id, (row) => ({
+                ...row,
+                values: e.value === null ? row.values : { ...row.values, [e.property_id]: e.value },
+              }));
+            }
+            qc.setQueryData<Database>(dbKeys.detail(workspaceId, e.database_id), (old) =>
+              old
+                ? {
+                    ...old,
+                    properties: old.properties.map((p) =>
+                      p.id === e.property_id && p.config.run
+                        ? { ...p, config: { ...p.config, run: { ...(p.config.run as object), status: e.status, done: e.done, failed: e.failed, total: e.total } } }
+                        : p,
+                    ),
+                  }
+                : old,
+            );
+            if (e.status !== "running") void qc.invalidateQueries({ queryKey: dbKeys.rows(workspaceId, e.database_id) });
             continue;
           }
           if (message.event !== "source") continue;
