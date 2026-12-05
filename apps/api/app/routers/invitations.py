@@ -8,6 +8,7 @@ from app.core.errors import NotFound
 from app.db.models import Role, Workspace
 from app.schemas.workspace import InvitationCreate, InvitationOut, InvitationPreview, WorkspaceOut
 from app.services import invitations as svc
+from app.services import plans
 from app.services.users import sync_profile
 from app.services.workspaces import get_membership
 
@@ -27,6 +28,7 @@ async def create_invitation(
     email_sender: EmailSenderDep,
     background: BackgroundTasks,
 ) -> InvitationOut:
+    await plans.require_seat(session, ctx.workspace)
     created = await svc.create_invitation(
         session,
         ctx.workspace,

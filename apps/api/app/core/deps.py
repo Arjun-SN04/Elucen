@@ -23,6 +23,7 @@ from app.core.ratelimit import RateLimiter
 from app.core.security import AuthUser, JWKSVerifier
 from app.db.models import Role, Workspace
 from app.llm.services import AIServices
+from app.services.billing import BillingGateway
 from app.services.workspaces import get_membership
 from app.storage.s3 import ObjectStorage
 
@@ -123,6 +124,11 @@ def get_rate_limiter(request: Request) -> RateLimiter:
     return limiter
 
 
+def get_billing(request: Request) -> BillingGateway | None:
+    gateway: BillingGateway | None = getattr(request.app.state, "billing", None)
+    return gateway
+
+
 def get_sessionmaker(request: Request) -> async_sessionmaker[AsyncSession]:
     maker: async_sessionmaker[AsyncSession] = request.app.state.sessionmaker
     return maker
@@ -133,4 +139,18 @@ JobQueueDep = Annotated[JobQueue, Depends(get_job_queue)]
 EventBusDep = Annotated[EventBus, Depends(get_event_bus)]
 AIDep = Annotated[AIServices, Depends(get_ai)]
 RateLimiterDep = Annotated[RateLimiter, Depends(get_rate_limiter)]
+BillingDep = Annotated[BillingGateway | None, Depends(get_billing)]
 SessionmakerDep = Annotated[async_sessionmaker[AsyncSession], Depends(get_sessionmaker)]
+
+
+async def require_ai_budget(ctx: ViewerCtx, sessionmaker: SessionmakerDep) -> None:
+    """Refuse AI work once the workspace has used its monthly AI tokens (after the role check).
+    Uses its own short session, so streaming endpoints don't hold a connection."""
+    from app.services.plans import require_ai_tokens
+
+    async with sessionmaker() as session:
+        await require_ai_tokens(session, ctx.workspace)
+
+
+# Add to a route's `dependencies` for endpoints that call chat models.
+AIBudget = Depends(require_ai_budget)

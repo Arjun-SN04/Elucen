@@ -1,3 +1,4 @@
+from app.db.models.billing import ApiKey, StripeEvent, Subscription
 from app.db.models.chat import Conversation, Feedback, Message, MessageRole
 from app.db.models.collab import Comment, Notification
 from app.db.models.database import DbProperty, DbRow, DbView
@@ -11,6 +12,7 @@ __all__ = [
     "EMBEDDING_DIMENSIONS",
     "AgentRun",
     "AgentStep",
+    "ApiKey",
     "AudioOverview",
     "Chunk",
     "Comment",
@@ -33,7 +35,9 @@ __all__ = [
     "Source",
     "SourceStatus",
     "SourceType",
+    "StripeEvent",
     "StudySet",
+    "Subscription",
     "UsageEvent",
     "UsageKind",
     "UserProfile",

@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from app.core.deps import (
+    AIBudget,
     AIDep,
     EditorCtx,
     RateLimiterDep,
@@ -31,7 +32,9 @@ def _sse(events: AsyncIterable[AnswerEvent]) -> AsyncIterable[ServerSentEvent]:
     return gen()
 
 
-@router.post("/write", response_class=EventSourceResponse, operation_id="pageAiWrite")
+@router.post(
+    "/write", response_class=EventSourceResponse, operation_id="pageAiWrite", dependencies=[AIBudget]
+)
 async def write(
     page_id: uuid.UUID,
     body: PageWriteIn,
@@ -63,7 +66,9 @@ async def write(
         yield event
 
 
-@router.post("/draft", response_class=EventSourceResponse, operation_id="pageAiDraft")
+@router.post(
+    "/draft", response_class=EventSourceResponse, operation_id="pageAiDraft", dependencies=[AIBudget]
+)
 async def draft(
     page_id: uuid.UUID,
     body: PageDraftIn,
@@ -99,7 +104,7 @@ async def draft(
         yield event
 
 
-@router.post("/ask", response_class=EventSourceResponse, operation_id="pageAiAsk")
+@router.post("/ask", response_class=EventSourceResponse, operation_id="pageAiAsk", dependencies=[AIBudget])
 async def ask(
     page_id: uuid.UUID,
     body: PageAskIn,

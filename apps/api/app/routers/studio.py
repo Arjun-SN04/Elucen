@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import (
+    AIBudget,
     EditorCtx,
     EventBusDep,
     JobQueueDep,
@@ -70,7 +71,7 @@ async def _limit(limiter: RateLimiterDep, ctx: WorkspaceContext) -> None:
 # ---------------------------------------------------------------------------- research
 
 
-@router.post("/research", response_model=RunOut, status_code=status.HTTP_201_CREATED)
+@router.post("/research", response_model=RunOut, status_code=status.HTTP_201_CREATED, dependencies=[AIBudget])
 async def start_research(
     body: ResearchCreate, ctx: EditorCtx, session: SessionDep, jobs: JobQueueDep, limiter: RateLimiterDep
 ) -> RunOut:
@@ -140,7 +141,9 @@ async def delete_research(run_id: uuid.UUID, ctx: EditorCtx, session: SessionDep
 # ---------------------------------------------------------------------------- audio overviews
 
 
-@router.post("/audio-overviews", response_model=AudioOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/audio-overviews", response_model=AudioOut, status_code=status.HTTP_201_CREATED, dependencies=[AIBudget]
+)
 async def create_audio(
     body: AudioCreate, ctx: EditorCtx, session: SessionDep, jobs: JobQueueDep, limiter: RateLimiterDep
 ) -> AudioOut:
@@ -197,7 +200,9 @@ async def delete_audio(
 # ---------------------------------------------------------------------------- study sets
 
 
-@router.post("/study-sets", response_model=StudyOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/study-sets", response_model=StudyOut, status_code=status.HTTP_201_CREATED, dependencies=[AIBudget]
+)
 async def create_study_set(
     body: StudyCreate, ctx: EditorCtx, session: SessionDep, jobs: JobQueueDep, limiter: RateLimiterDep
 ) -> StudyOut:

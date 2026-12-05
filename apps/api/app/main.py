@@ -16,6 +16,7 @@ from app.core.security import JWKSVerifier, http_jwks_fetcher
 from app.db.session import create_engine, create_sessionmaker
 from app.llm.services import build_ai_services
 from app.routers import (
+    billing,
     comments,
     conversations,
     databases,
@@ -34,6 +35,7 @@ from app.routers import (
     workspaces,
 )
 from app.schemas.common import ErrorResponse
+from app.services.billing import build_gateway
 from app.storage.s3 import S3Storage
 
 API_PREFIX = "/v1"
@@ -64,6 +66,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.storage = S3Storage(settings)
         app.state.job_queue = CeleryJobQueue()
         app.state.ai = build_ai_services(settings)
+        app.state.billing = build_gateway(settings)
         yield
         await redis.aclose()
         await engine.dispose()
@@ -106,6 +109,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         pages.router,
         databases.router,
         studio.router,
+        billing.router,
         page_ai.router,
         search.router,
         public.router,

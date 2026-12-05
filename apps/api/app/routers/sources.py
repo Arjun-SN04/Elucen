@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from app.core.deps import (
+    AIBudget,
     AIDep,
     EditorCtx,
     EventBusDep,
@@ -37,7 +38,7 @@ from app.schemas.source import (
     UploadUrlOut,
     UploadUrlRequest,
 )
-from app.services import gdrive
+from app.services import gdrive, plans
 from app.services import sources as svc
 from app.services.pagination import DEFAULT_LIMIT, MAX_LIMIT
 
@@ -51,10 +52,11 @@ EVENTS_POLL_SECONDS = 10.0
 
 @router.post("/sources/upload-url", operation_id="createSourceUploadUrl")
 async def create_upload_url(
-    body: UploadUrlRequest, ctx: EditorCtx, storage: StorageDep, settings: SettingsDep
+    body: UploadUrlRequest, ctx: EditorCtx, session: SessionDep, storage: StorageDep, settings: SettingsDep
 ) -> UploadUrlOut:
     """A presigned PUT URL for uploading a file straight to storage. Register it afterwards with
     `POST /sources`."""
+    await plans.require_source_room(session, ctx.workspace, new_bytes=body.size_bytes)
     ticket = await svc.create_upload(
         storage,
         ctx.workspace,
@@ -81,6 +83,7 @@ async def create_source(
     jobs: JobQueueDep,
 ) -> SourceOut:
     """Register an uploaded file, a web page or a YouTube video, and start processing it."""
+    await plans.require_source_room(session, ctx.workspace)
     if isinstance(body, FileSourceCreate):
         source = await svc.register_file(
             session,
@@ -123,6 +126,7 @@ async def import_from_google_drive(
 ) -> DriveImportOut:
     """Import files picked in Google Drive. Google Docs, Sheets and Slides become Word, Excel and
     PowerPoint files. The access token is used once and not stored."""
+    await plans.require_source_room(session, ctx.workspace)
     created, failed = await gdrive.import_files(
         session,
         storage,
@@ -190,7 +194,7 @@ async def refresh_source(
     return SourceOut.build(source)
 
 
-@router.post("/sources/{source_id}/summary", operation_id="summarizeSource")
+@router.post("/sources/{source_id}/summary", operation_id="summarizeSource", dependencies=[AIBudget])
 async def summarize_source(source_id: uuid.UUID, ctx: EditorCtx, session: SessionDep, ai: AIDep) -> SourceOut:
     """Write a fresh AI summary for a ready source."""
     source = await svc.summarize_source(session, ai.fast, ctx.workspace.id, source_id)

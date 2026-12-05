@@ -191,6 +191,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workspaces/{workspace_id}/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Billing
+         * @description The plan, its limits, this month's usage and the subscription. Any member can see it.
+         */
+        get: operations["get_billing_v1_workspaces__workspace_id__billing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspaces/{workspace_id}/billing/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Checkout
+         * @description A Stripe Checkout link to subscribe to a plan. Owner only.
+         */
+        post: operations["start_checkout_v1_workspaces__workspace_id__billing_checkout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspaces/{workspace_id}/billing/portal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Portal
+         * @description A Stripe Customer Portal link to change the plan, card or invoices, or cancel. Owner only.
+         */
+        post: operations["open_portal_v1_workspaces__workspace_id__billing_portal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/workspaces/{workspace_id}/conversations": {
         parameters: {
             query?: never;
@@ -1669,6 +1729,34 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** BillingOut */
+        BillingOut: {
+            /** Enabled */
+            enabled: boolean;
+            limits: components["schemas"]["PlanLimitsOut"];
+            /**
+             * Plan
+             * @enum {string}
+             */
+            plan: "free" | "pro" | "team";
+            /** Plans */
+            plans: components["schemas"]["PlanOut"][];
+            subscription: components["schemas"]["SubscriptionOut"] | null;
+            usage: components["schemas"]["PlanUsageOut"];
+            /**
+             * Usage Since
+             * Format: date-time
+             */
+            usage_since: string;
+        };
+        /** CheckoutIn */
+        CheckoutIn: {
+            /**
+             * Plan
+             * @enum {string}
+             */
+            plan: "pro" | "team";
+        };
         /** ChunkOut */
         ChunkOut: {
             /** Content */
@@ -2577,6 +2665,39 @@ export interface components {
          * @enum {string}
          */
         Plan: "free" | "pro" | "team";
+        /** PlanLimitsOut */
+        PlanLimitsOut: {
+            /** Members */
+            members: number;
+            /** Monthly Ai Tokens */
+            monthly_ai_tokens: number;
+            /** Sources */
+            sources: number;
+            /** Storage Mb */
+            storage_mb: number;
+        };
+        /** PlanOut */
+        PlanOut: {
+            /** Available */
+            available: boolean;
+            limits: components["schemas"]["PlanLimitsOut"];
+            /**
+             * Plan
+             * @enum {string}
+             */
+            plan: "free" | "pro" | "team";
+        };
+        /** PlanUsageOut */
+        PlanUsageOut: {
+            /** Members */
+            members: number;
+            /** Monthly Ai Tokens */
+            monthly_ai_tokens: number;
+            /** Sources */
+            sources: number;
+            /** Storage Mb */
+            storage_mb: number;
+        };
         /** PracticeResult */
         PracticeResult: {
             /** Score */
@@ -2673,6 +2794,11 @@ export interface components {
             updated_at: string;
             /** Workspace Name */
             workspace_name: string;
+        };
+        /** RedirectOut */
+        RedirectOut: {
+            /** Url */
+            url: string;
         };
         /** RegenerateIn */
         RegenerateIn: {
@@ -3115,6 +3241,15 @@ export interface components {
              * @enum {string}
              */
             type: "flashcards" | "quiz";
+        };
+        /** SubscriptionOut */
+        SubscriptionOut: {
+            /** Cancel At Period End */
+            cancel_at_period_end: boolean;
+            /** Current Period End */
+            current_period_end: string | null;
+            /** Status */
+            status: string | null;
         };
         /** SuggestedQuestion */
         SuggestedQuestion: {
@@ -4379,6 +4514,211 @@ export interface operations {
             };
         };
     };
+    get_billing_v1_workspaces__workspace_id__billing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingOut"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    start_checkout_v1_workspaces__workspace_id__billing_checkout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckoutIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RedirectOut"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    open_portal_v1_workspaces__workspace_id__billing_portal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RedirectOut"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     listConversations: {
         parameters: {
             query?: {
@@ -4733,8 +5073,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                conversation_id: string;
                 workspace_id: string;
+                conversation_id: string;
             };
             cookie?: never;
         };
@@ -4805,8 +5145,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                conversation_id: string;
                 workspace_id: string;
+                conversation_id: string;
             };
             cookie?: never;
         };

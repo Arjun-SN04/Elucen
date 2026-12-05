@@ -18,8 +18,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.errors import AppError
 from app.core.events import EventBus
 from app.db.base import utcnow
-from app.db.models import DbProperty, DbRow, Page, PageContent, UsageEvent, UsageKind
+from app.db.models import DbProperty, DbRow, Page, PageContent, UsageEvent, UsageKind, Workspace
 from app.llm.client import ChatMessage, ChatModel, LLMError, StreamResult
+from app.services import plans
 from app.services.databases import ROW, Database, display_value
 from app.services.db_query import RANGES, TITLE, FilterGroup, QueryError, ViewQuery, check_query, options
 from app.services.db_templates import DESIGN_SYSTEM_PROMPT, DatabaseSpec
@@ -141,6 +142,16 @@ async def run_fill(
     async with deps.sessionmaker() as session:
         prop = await session.get(DbProperty, property_id)
         if prop is None or prop.type != "ai":
+            return
+        workspace = await session.get(Workspace, prop.workspace_id)
+        if workspace is not None and await plans.monthly_ai_tokens(session, workspace.id) >= (
+            plans.limits_for(workspace).monthly_ai_tokens
+        ):
+            # Over the monthly allowance: leave the cells as they are.
+            if prop.config.get("run", {}).get("status") == "running":
+                prop.config = {**prop.config, "run": {**prop.config["run"], "status": "failed"}}
+                await session.commit()
+            log.info("ai_fill_skipped_over_limit", property_id=str(property_id))
             return
         props = list(
             (

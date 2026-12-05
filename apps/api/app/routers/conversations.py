@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query, status
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from app.core.deps import (
+    AIBudget,
     AIDep,
     RateLimiterDep,
     SessionDep,
@@ -162,6 +163,7 @@ async def _stream(
     "/conversations/{conversation_id}/messages",
     response_class=EventSourceResponse,
     operation_id="sendMessage",
+    dependencies=[AIBudget],
 )
 async def send_message(
     body: MessageCreate, target: AnswerTarget, sessionmaker: SessionmakerDep, ai: AIDep, settings: SettingsDep
@@ -175,6 +177,7 @@ async def send_message(
     "/conversations/{conversation_id}/regenerate",
     response_class=EventSourceResponse,
     operation_id="regenerateAnswer",
+    dependencies=[AIBudget],
 )
 async def regenerate(
     target: AnswerTarget,

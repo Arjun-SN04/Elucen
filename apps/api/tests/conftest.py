@@ -232,6 +232,12 @@ def ai() -> AIServices:
 
 
 @pytest.fixture
+def billing() -> Any:
+    """The billing gateway; None (billing off) unless a test module overrides this fixture."""
+    return None
+
+
+@pytest.fixture
 def settings_overrides() -> dict[str, Any]:
     """Extra Settings fields; override with `@pytest.mark.parametrize("settings_overrides", [...])`."""
     return {}
@@ -247,6 +253,7 @@ async def client(
     events: MemoryEventBus,
     ai: AIServices,
     settings_overrides: dict[str, Any],
+    billing: Any,
 ) -> AsyncIterator[httpx.AsyncClient]:
     settings = Settings(
         environment="test",
@@ -268,6 +275,7 @@ async def client(
     application.state.job_queue = jobs
     application.state.event_bus = events
     application.state.ai = ai
+    application.state.billing = billing
     application.state.rate_limiter = MemoryRateLimiter()
     transport = httpx.ASGITransport(app=application, raise_app_exceptions=False)
     async with httpx.AsyncClient(transport=transport, base_url="http://api.test/v1") as c:

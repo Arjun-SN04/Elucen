@@ -3,7 +3,16 @@ from datetime import date
 
 from fastapi import APIRouter, status
 
-from app.core.deps import AIDep, EditorCtx, JobQueueDep, RateLimiterDep, SessionDep, SettingsDep, ViewerCtx
+from app.core.deps import (
+    AIBudget,
+    AIDep,
+    EditorCtx,
+    JobQueueDep,
+    RateLimiterDep,
+    SessionDep,
+    SettingsDep,
+    ViewerCtx,
+)
 from app.core.errors import AppError
 from app.core.jobs import JobQueue
 from app.core.ratelimit import enforce
@@ -32,7 +41,7 @@ from app.schemas.database import (
 )
 from app.schemas.page import PageOut, PageRef
 from app.services import databases as svc
-from app.services import db_ai
+from app.services import db_ai, plans
 from app.services import pages as page_svc
 from app.services.db_templates import TEMPLATES
 
@@ -112,6 +121,7 @@ async def create_database(
     """A new database: blank, from a built-in template, or designed by AI from a description."""
     if body.prompt:
         await enforce(limiter, f"chat:{ctx.user.id}", limit=settings.chat_rate_limit_per_minute)
+        await plans.require_ai_tokens(session, ctx.workspace)
         try:
             spec, usage = await db_ai.design(ai.chat, body.prompt)
         except LLMError as exc:
@@ -209,7 +219,11 @@ async def delete_property(
     await session.commit()
 
 
-@router.post("/databases/{database_id}/properties/{property_id}/fill", operation_id="fillAIColumn")
+@router.post(
+    "/databases/{database_id}/properties/{property_id}/fill",
+    operation_id="fillAIColumn",
+    dependencies=[AIBudget],
+)
 async def fill_ai_column(
     database_id: uuid.UUID,
     property_id: uuid.UUID,
@@ -290,7 +304,7 @@ async def query_database(
     return await _rows_out(session, db, rows, ctx.user.id)
 
 
-@router.post("/databases/{database_id}/ask", operation_id="askDatabase")
+@router.post("/databases/{database_id}/ask", operation_id="askDatabase", dependencies=[AIBudget])
 async def ask_database(
     database_id: uuid.UUID,
     body: AskIn,
